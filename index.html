@@ -16227,3 +16227,64 @@ button#tzCamBtn.tz-btn.gray:focus {
 
 </body>
 </html>
+
+	<!-- ضع هذا الكود داخل <head> في صفحتك -->
+
+<style>
+  /* منع قائمة الضغط المطوّل والسحب على الروابط والصور */
+  a, img, video, canvas, svg {
+    -webkit-touch-callout: none !important;
+    -webkit-user-drag: none !important;
+    user-drag: none !important;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* منع تحديد نص الروابط والصور (يبقى النص العادي قابلاً للتحديد) */
+  a, img {
+    -webkit-user-select: none !important;
+    user-select: none !important;
+  }
+
+  /* السماح بالكتابة والتحديد داخل خانات الإدخال */
+  input, textarea, [contenteditable="true"] {
+    -webkit-user-select: text !important;
+    user-select: text !important;
+  }
+</style>
+
+<script>
+(function () {
+  'use strict';
+
+  // 1) إيقاف قائمة الضغط المطوّل (contextmenu)
+  document.addEventListener('contextmenu', function (e) {
+    var t = e.target;
+    if (t.closest && t.closest('input, textarea, [contenteditable="true"]')) return;
+    e.preventDefault();
+  }, { capture: true });
+
+  // 2) إيقاف السحب (هو الذي يُظهر نافذة "Save to File Dock")
+  document.addEventListener('dragstart', function (e) {
+    e.preventDefault();
+  }, { capture: true });
+
+  // 3) جعل كل الروابط والصور غير قابلة للسحب
+  function lock(root) {
+    (root || document).querySelectorAll('a, img').forEach(function (el) {
+      el.setAttribute('draggable', 'false');
+    });
+  }
+  lock();
+
+  // 4) تطبيق نفس الشيء على العناصر التي تُضاف لاحقاً (تطبيق ديناميكي)
+  new MutationObserver(function (mutations) {
+    mutations.forEach(function (m) {
+      m.addedNodes.forEach(function (n) {
+        if (n.nodeType !== 1) return;
+        if (n.matches && n.matches('a, img')) n.setAttribute('draggable', 'false');
+        if (n.querySelectorAll) lock(n);
+      });
+    });
+  }).observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>
