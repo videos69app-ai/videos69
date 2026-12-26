@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Premium</title>
+<style>
+:root{--blue:#2f9bff;--gold:#e8c36a;--card:#0d0d0f;--line:#232327;--muted:#9a9aa3}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:#000;color:#fff;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;line-height:1.7}
+button{font-family:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.wrap{max-width:720px;margin:auto;padding:0 16px}
+header{text-align:center;padding:28px 0 24px}
+header small{color:var(--gold);letter-spacing:4px;font-weight:700}
+h1{font-size:30px;margin:8px 0}
+header p,.muted{color:var(--muted)}
+h2{font-size:19px;margin:32px 0 12px}
+
+/* المعاينة المتحركة */
+.track{overflow:hidden;direction:ltr;touch-action:pan-y;cursor:grab;user-select:none;margin-bottom:12px}
+.track.drag{cursor:grabbing}
+.row{display:flex;width:max-content;will-change:transform}
+.slide{width:230px;margin-right:12px;border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden;direction:ltr;color:#fff;text-align:start}
+[dir=rtl] .slide{direction:rtl}
+.slide .art{height:126px}
+.slide span{display:block;padding:10px 12px;font-size:13px;font-weight:600}
+
+/* الرسومات */
+[hidden]{display:none!important}
+.art{display:flex;align-items:center;justify-content:center;gap:10px;position:relative;overflow:hidden;pointer-events:none}
+.a1{background:linear-gradient(135deg,#06213d,#000)}
+.a2{background:linear-gradient(135deg,#0b2b24,#000);align-items:flex-end;padding:20px}
+.a3{background:linear-gradient(135deg,#22103a,#000)}
+.a4{background:radial-gradient(circle at 20% 30%,#5b2a86,transparent 55%),radial-gradient(circle at 80% 70%,#0f6e8c,transparent 55%),#050508}
+.a5{background:linear-gradient(135deg,#33210a,#000)}
+.a6{background:linear-gradient(135deg,#380d20,#000)}
+.avatar{width:54px;height:54px;border-radius:50%;background:linear-gradient(135deg,#555,#222)}
+.name{width:80px;height:12px;border-radius:9px;background:#ddd}
+.check{width:28px;height:28px;border-radius:50%;background:var(--blue);position:relative;flex:none}
+.check:after{content:"";position:absolute;left:10px;top:6px;width:6px;height:12px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.bar{width:18px;border-radius:6px 6px 0 0;background:linear-gradient(#4ee0b5,#146b55);animation:grow 2s ease-in-out infinite alternate;transform-origin:bottom}
+@keyframes grow{from{transform:scaleY(.55)}}
+.app{width:50px;height:50px;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:22px;border:1px solid #ffffff30}
+.phone{width:54px;height:92px;border-radius:12px;border:2px solid #ffffff80}
+.sticker{width:64px;height:64px;border-radius:20px;border:4px solid #fff;display:grid;place-items:center;font-weight:800;font-size:13px;transform:rotate(-10deg)}
+.heart{width:72px;height:72px;flex:none;margin:0 10px}
+.heart.vip{fill:#ff3d7f;filter:drop-shadow(0 0 12px #ff3d7f);object-fit:contain}
+img.heart.vip{filter:none}
+
+/* صورك */
+.photo{display:block;min-width:0;object-fit:cover}
+.photo.avatar{flex:none}
+.photo.badge{width:18px;height:18px;object-fit:contain;flex:none}
+.photo.stk{width:64px;height:64px;object-fit:contain}
+.uname{font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:55%}
+
+.sheet .art.many{height:auto;flex-wrap:wrap;padding:18px 12px;gap:12px}
+
+/* معاينة الأيقونة */
+#sArt.pick{pointer-events:auto}
+#sArt.pick>*{cursor:pointer}
+.viewer{position:fixed;inset:0;z-index:20;background:#000000f2;display:flex;align-items:center;justify-content:center}
+.viewer img{width:min(70vw,260px);aspect-ratio:1;object-fit:contain;border-radius:22%}
+.viewer img.bg{width:auto;height:auto;max-width:92vw;max-height:86vh;aspect-ratio:auto;border-radius:16px}
+.viewer img.stk{border-radius:0;width:min(80vw,340px)}
+.viewer button{position:absolute;top:calc(16px + env(safe-area-inset-top));right:16px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:28px;line-height:1}
+
+/* قائمة الميزات */
+.feature{width:100%;display:flex;align-items:center;gap:14px;text-align:start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px}
+.feature:active{background:#17171a}
+.num{width:34px;height:34px;border-radius:10px;border:1px solid #e8c36a55;color:var(--gold);display:grid;place-items:center;font-weight:700;flex:none}
+.feature div{flex:1}
+.feature b{display:block;font-size:15px}
+.feature small{color:var(--muted)}
+.arrow{width:8px;height:8px;border:solid var(--muted);border-width:0 0 2px 2px;transform:rotate(45deg)}
+[dir=ltr] .arrow{transform:rotate(225deg)}
+
+.notes{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 18px}
+.notes p{padding:14px 0;border-bottom:1px solid var(--line);font-size:14px;color:#cfcfd4}
+.notes p:last-child{border:0}
+.cta{padding:24px 0 40px;text-align:center}
+.sub{display:block;width:min(100%,200px);margin:0 auto 8px;border:0;border-radius:40px;background:#fff;color:#000;font-weight:700;font-size:14px;padding:8px 20px}
+.plan{list-style:none;text-align:start;margin:10px 0;border:1px solid var(--line);border-radius:14px;padding:4px 14px}
+.plan li{padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.plan li:last-child{border:0}
+.small{font-size:12px;margin-bottom:12px}
+
+.cta .sub{width:min(100%,320px);font-size:17px;padding:13px 24px}
+.lang{display:flex;justify-content:flex-end;padding-top:14px}
+.lang select{background:var(--card);color:#fff;border:1px solid var(--line);border-radius:30px;padding:7px 14px;font:inherit;font-size:14px;cursor:pointer}
+
+/* النافذة السفلية */
+.overlay{position:fixed;inset:0;background:#000c;opacity:0;visibility:hidden;transition:.25s;z-index:10}
+.sheet{position:fixed;bottom:0;left:0;right:0;max-width:720px;margin:auto;max-height:90vh;overflow:auto;background:#0b0b0d;border:1px solid var(--line);border-radius:24px 24px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));transform:translateY(105%);visibility:hidden;transition:.35s cubic-bezier(.2,.8,.2,1);z-index:11;text-align:center}
+.open .overlay{opacity:1;visibility:visible}
+.open .sheet{transform:none;visibility:visible}
+.grip{width:42px;height:5px;border-radius:9px;background:#3a3a40;margin:0 auto 6px}
+.close{display:block;background:none;border:0;color:var(--muted);padding:6px;margin-inline-start:auto}
+.sheet .art{height:190px;border-radius:18px;margin-bottom:16px}
+.sheet h3{font-size:21px;margin-bottom:8px}
+.sheet .desc{color:#c4c4ca;margin-bottom:18px}
+.price{font-size:14px;margin-bottom:10px}
+.price strong{font-size:24px}
+.terms{background:none;border:0;color:var(--muted);text-decoration:underline;font-size:12px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<main class="wrap">
+  <div class="lang"><select id="lang" aria-label="Language"></select></div>
+  <header>
+    <small>PREMIUM</small>
+    <h1 data-t="h1"></h1>
+    <p data-t="sub"></p>
+  </header>
+</main>
+
+<section aria-label="معاينة الميزات">
+  <div class="track" data-speed="0.5"><div class="row"></div></div>
+  <div class="track" data-speed="-0.5"><div class="row"></div></div>
+</section>
+
+<main class="wrap">
+  <h2 data-t="featuresTitle"></h2>
+  <div id="list"></div>
+
+  <h2 id="notes" data-t="notesTitle"></h2>
+  <div class="notes" id="noteList"></div>
+
+  <div class="cta">
+    <button class="sub" data-t="subscribe"></button>
+    <div class="muted" id="ctaLine"></div>
+  </div>
+</main>
+
+<div id="modal">
+  <div class="overlay"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sTitle">
+    <div class="grip"></div>
+    <button class="close" data-t="close"></button>
+    <div class="art" id="sArt"></div>
+    <h3 id="sTitle"></h3>
+    <p class="desc" id="sDesc"></p>
+    <div id="sPlan" hidden>
+      <div class="price"><strong data-t="price"></strong> / <span data-t="perYear"></span></div>
+      <ul class="plan"></ul>
+      <p class="muted small" data-t="cancel"></p>
+      <button class="sub" id="pay" data-t="pay"></button>
+      <button class="terms" data-t="terms"></button>
+    </div>
+  </div>
+</div>
+
+<div class="viewer" id="viewer" role="dialog" aria-modal="true" hidden>
+  <button id="vClose" type="button">&times;</button>
+  <img id="vImg" alt="">
+</div>
+
+<script>
+/* ===== ضع صورك هنا =====
+   اكتب بين علامتي التنصيص اسم الملف (مثل "badge.png" بجانب هذا الملف) أو رابط الصورة.
+   الخانة الفارغة تعرض الرسم المؤقت. */
+const MY = {
+  badge: "https://res.cloudinary.com/k7dtrcmx/image/upload/v1796877540/Cloudinary_Archive_2026-12-10_06_35_1_Originals.png",        // علامة التوثيق
+  avatar: "https://res.cloudinary.com/k7dtrcmx/image/upload/v1796771222/%D9%A2%D9%A0%D9%A2%D9%A4%D9%A1%D9%A1%D9%A0%D9%A3_%D9%A0%D9%A3%D9%A4%D9%A9%D9%A5%D9%A5.png",          // صورة المستخدم الدائرية
+  name: "Michael",           // الاسم
+  heart: "https://files.catbox.moe/7n66nd.png",                 // صورة القلب المميز (يفضل PNG بخلفية شفافة)
+  icons: [                   // أيقونات التطبيق
+    "https://files.catbox.moe/jh6er2.png",
+    "https://files.catbox.moe/uzs82x.png",
+    "https://files.catbox.moe/paqzv1.png",
+    "https://files.catbox.moe/bkziqi.png",
+    "https://files.catbox.moe/dsogf9.png",
+    "https://files.catbox.moe/8fojne.png",
+    "https://files.catbox.moe/7iyw9c.png",
+    "https://files.catbox.moe/la2tcc.png",
+    "https://files.catbox.moe/drt4qs.png",
+    "https://files.catbox.moe/ru5som.png",
+    "https://files.catbox.moe/htk147.png",
+    "https://files.catbox.moe/zwent6.png",
+    "https://files.catbox.moe/dz3a76.png",
+    "https://files.catbox.moe/2d06oh.png"
+  ],
+  backgrounds: ["https://files.catbox.moe/zkukyk.png", "https://files.catbox.moe/urw4yv.png", "https://i.postimg.cc/SxDtKVZJ/20261216-030734.png"], // خلفيات Premium
+  stickers: ["https://files.catbox.moe/ozs1gy.png", "https://files.catbox.moe/56yav3.png", "https://files.catbox.moe/jhcy9u.png"]     // ملصقات Premium
+};
+
+const I18N = {
+ en:{"name": "English", "h1": "Upgrade your experience", "sub": "Exclusive features that make your account stand out", "featuresTitle": "Subscription features", "notesTitle": "Important notes", "subscribe": "Subscribe", "price": "$20", "perYear": "per year", "terms": "Terms and conditions apply", "close": "Close", "planTitle": "Premium subscription details", "planDesc": "A yearly subscription that includes:", "cancel": "If you cancel, Premium features stop and you return to the basic ones. Payments are not refunded. Subscribing does not protect you from a ban.", "pay": "Continue to payment", "soon": "Payment is not enabled yet", "like": "Like", "superLike": "Super like", "features": [["Blue verification badge", "Appears next to your name", "A blue badge next to your name shows that your account subscribes to Premium. It does not prove the owner's identity or trustworthiness."], ["Tweet analytics", "Track how your posts perform", "See views and interactions on your tweets and learn which content performs best."], ["Change app icon", "Pick the look you like", "Choose from exclusive icons for the app."], ["Custom backgrounds", "In addition to the free ones", "Exclusive backgrounds for Premium subscribers, alongside the free backgrounds available to everyone."], ["Premium stickers", "For chat, posts and comments", "Use exclusive stickers in chats, posts and comments."], ["Special reaction color", "Your reactions look different", "Your reactions on posts appear in a special color."]], "notes": ["The subscription does not bypass the app's restrictions or prohibited content rules, and does not protect you from being banned.", "If you cancel after paying, the amount will not be refunded (there is no refund policy).", "When the subscription is cancelled, all exclusive Premium features stop and you return to the basic features.", "The blue badge does not mean the account is authentic, and is not proof of a trusted identity or that its owner is trustworthy. It only shows that the account subscribes to Premium.", "Premium makes you stand out in design, usage and perhaps in connecting with people, but we do not differentiate between basic users and subscribers. You are all welcome, with no conditions or tiers.", "The app welcomes all users around the world, with no requirement of nationality, color, race or sexual orientation. It is made for every community in the world to express opinions, especially the distinguished Gays community. There are no restrictions on gender.", "The app is available to people aged 13 and over."]},
+ ar:{"name": "العربية", "h1": "ارتقِ بتجربتك", "sub": "ميزات حصرية تمنح حسابك مظهرًا مميزًا", "featuresTitle": "ميزات الاشتراك", "notesTitle": "ملاحظات مهمة", "subscribe": "اشتراك", "price": "20 دولارًا", "perYear": "في السنة", "terms": "تطبق الشروط والأحكام", "close": "إغلاق", "planTitle": "تفاصيل اشتراك Premium", "planDesc": "اشتراك سنوي يشمل الميزات التالية:", "cancel": "عند الإلغاء تتوقف ميزات Premium وتعود للميزات الأساسية، ولا يتم استرداد المبلغ. الاشتراك لا يحمي من الحظر.", "pay": "متابعة الدفع", "soon": "الدفع غير مفعّل بعد", "like": "إعجاب", "superLike": "إعجاب مميز", "features": [["علامة التوثيق الزرقاء", "تظهر بجانب اسمك", "علامة زرقاء بجانب اسمك تبين أن حسابك مشترك في Premium. وهي لا تثبت هوية صاحب الحساب أو موثوقيته."], ["إحصائيات التغريدات", "تابع أداء منشوراتك", "اطلع على عدد المشاهدات والتفاعلات على تغريداتك، واعرف أي محتوى يحقق أفضل أداء."], ["تغيير أيقونة التطبيق", "اختر الشكل الذي يناسبك", "اختر من بين أيقونات حصرية للتطبيق."], ["خلفيات مخصصة", "بجانب الخلفيات المجانية", "خلفيات حصرية لمشتركي Premium، بجانب الخلفيات المجانية المتاحة للجميع."], ["ملصقات Premium", "للدردشة والمنشورات والتعليقات", "استخدم ملصقات حصرية في الدردشة والمنشورات والتعليقات."], ["لون مميز للتفاعل", "تفاعلك يظهر بشكل مختلف", "يظهر تفاعلك على المنشورات بلون خاص يميزه."]], "notes": ["الاشتراك لا يتخطى القيود والمحظورات في التطبيق، ولا يحمي من الحظر.", "إذا تم إلغاء الاشتراك بعد الدفع، لن يتم استرداد المبلغ (لا توجد سياسة استرداد مالي).", "عند إلغاء الاشتراك، يتم إيقاف جميع الميزات الحصرية للـPremium والرجوع إلى الميزات الأساسية.", "علامة التوثيق الزرقاء لا تعني أن الحساب أصلي، ولا تُعد دليلًا على هوية موثوقة أو أن صاحبه شخص موثوق؛ هي فقط إثبات أن الحساب مشترك في Premium.", "الاشتراك في Premium يجعلك مميزًا في التصميم والاستخدام وربما التواصل مع الناس، لكننا لا نفرّق بين المستخدم الأساسي والمشترك؛ فجميعكم مرحب بكم دون شروط أو طبقات ترقية.", "التطبيق يرحب بكافة المستخدمين في جميع أنحاء العالم، ولا يشترط جنسية ولا لونًا ولا عرقًا ولا توجهًا جنسيًا. فهو مصنوع للتعبير عن الرأي لجميع المجتمعات في العالم، وخصوصًا مجتمع Gays المميز. لا توجد قيود على النوع.", "التطبيق متاح لمن بلغ 13 عامًا فأكثر."]},
+ fr:{"name": "Français", "h1": "Améliorez votre expérience", "sub": "Des fonctionnalités exclusives pour distinguer votre compte", "featuresTitle": "Avantages de l'abonnement", "notesTitle": "Remarques importantes", "subscribe": "S'abonner", "price": "20 $", "perYear": "par an", "terms": "Conditions générales applicables", "close": "Fermer", "planTitle": "Détails de l'abonnement Premium", "planDesc": "Un abonnement annuel qui comprend :", "cancel": "En cas de résiliation, les fonctions Premium s'arrêtent et vous revenez aux fonctions de base. Aucun remboursement. L'abonnement ne protège pas d'un bannissement.", "pay": "Continuer vers le paiement", "soon": "Le paiement n'est pas encore activé", "like": "J'aime", "superLike": "Super j'aime", "features": [["Badge de vérification bleu", "Affiché à côté de votre nom", "Un badge bleu indique que votre compte est abonné à Premium. Il ne prouve ni l'identité ni la fiabilité de son propriétaire."], ["Statistiques des tweets", "Suivez vos publications", "Consultez les vues et les interactions de vos tweets et voyez quel contenu fonctionne le mieux."], ["Changer l'icône de l'application", "Choisissez votre style", "Choisissez parmi des icônes exclusives."], ["Arrière-plans personnalisés", "En plus des gratuits", "Des arrière-plans réservés aux abonnés Premium, en plus des arrière-plans gratuits pour tous."], ["Autocollants Premium", "Pour les messages, publications et commentaires", "Utilisez des autocollants exclusifs dans les discussions, publications et commentaires."], ["Couleur de réaction spéciale", "Vos réactions se distinguent", "Vos réactions aux publications apparaissent dans une couleur spéciale."]], "notes": ["L'abonnement ne permet pas de contourner les restrictions et interdictions de l'application, et ne protège pas d'un bannissement.", "Si vous résiliez après avoir payé, le montant n'est pas remboursé (aucune politique de remboursement).", "À la résiliation, toutes les fonctionnalités Premium exclusives sont désactivées et vous revenez aux fonctionnalités de base.", "Le badge bleu ne signifie pas que le compte est authentique et ne prouve ni une identité fiable ni que son propriétaire est digne de confiance. Il indique seulement un abonnement Premium.", "Premium vous distingue par le design, l'usage et peut-être les échanges, mais nous ne faisons aucune différence entre utilisateurs de base et abonnés. Vous êtes tous les bienvenus, sans conditions ni niveaux.", "L'application accueille tous les utilisateurs du monde, sans condition de nationalité, de couleur, d'origine ou d'orientation sexuelle. Elle permet à toutes les communautés de s'exprimer, en particulier la remarquable communauté Gays. Aucune restriction de genre.", "L'application est réservée aux personnes de 13 ans et plus."]},
+ de:{"name": "Deutsch", "h1": "Werte dein Erlebnis auf", "sub": "Exklusive Funktionen, die dein Konto hervorheben", "featuresTitle": "Funktionen im Abo", "notesTitle": "Wichtige Hinweise", "subscribe": "Abonnieren", "price": "20 $", "perYear": "pro Jahr", "terms": "Es gelten die AGB", "close": "Schließen", "planTitle": "Details zum Premium-Abo", "planDesc": "Ein Jahresabo mit folgenden Funktionen:", "cancel": "Bei Kündigung enden die Premium-Funktionen und du nutzt wieder die Basisfunktionen. Keine Rückerstattung. Das Abo schützt nicht vor einer Sperre.", "pay": "Weiter zur Zahlung", "soon": "Die Zahlung ist noch nicht aktiviert", "like": "Gefällt mir", "superLike": "Super-Like", "features": [["Blaues Verifizierungsabzeichen", "Erscheint neben deinem Namen", "Ein blaues Abzeichen zeigt, dass dein Konto Premium abonniert hat. Es beweist weder Identität noch Vertrauenswürdigkeit."], ["Tweet-Statistiken", "Verfolge deine Beiträge", "Sieh Aufrufe und Interaktionen deiner Tweets und welche Inhalte am besten ankommen."], ["App-Symbol ändern", "Wähle deinen Stil", "Wähle aus exklusiven App-Symbolen."], ["Eigene Hintergründe", "Zusätzlich zu den kostenlosen", "Exklusive Hintergründe für Premium, neben den kostenlosen für alle."], ["Premium-Sticker", "Für Chat, Beiträge und Kommentare", "Nutze exklusive Sticker in Chats, Beiträgen und Kommentaren."], ["Besondere Reaktionsfarbe", "Deine Reaktionen fallen auf", "Deine Reaktionen auf Beiträge erscheinen in einer besonderen Farbe."]], "notes": ["Das Abo umgeht keine Einschränkungen und Verbote der App und schützt nicht vor einer Sperre.", "Wenn du nach der Zahlung kündigst, wird der Betrag nicht erstattet (es gibt keine Rückerstattung).", "Bei Kündigung werden alle exklusiven Premium-Funktionen deaktiviert und du kehrst zu den Basisfunktionen zurück.", "Das blaue Abzeichen bedeutet nicht, dass das Konto echt ist, und ist kein Nachweis für eine vertrauenswürdige Identität oder Person. Es zeigt nur ein Premium-Abo.", "Premium hebt dich in Design, Nutzung und vielleicht im Kontakt mit anderen hervor, aber wir unterscheiden nicht zwischen Basisnutzern und Abonnenten. Alle sind willkommen, ohne Bedingungen oder Stufen.", "Die App heißt alle Menschen weltweit willkommen, unabhängig von Nationalität, Hautfarbe, Herkunft oder sexueller Orientierung. Sie ist für die Meinungsäußerung aller Gemeinschaften gemacht, besonders der großartigen Gays-Community. Keine Einschränkungen beim Geschlecht.", "Die App ist für Personen ab 13 Jahren verfügbar."]},
+ es:{"name": "Español", "h1": "Mejora tu experiencia", "sub": "Funciones exclusivas que destacan tu cuenta", "featuresTitle": "Funciones de la suscripción", "notesTitle": "Notas importantes", "subscribe": "Suscribirse", "price": "20 $", "perYear": "al año", "terms": "Se aplican términos y condiciones", "close": "Cerrar", "planTitle": "Detalles de la suscripción Premium", "planDesc": "Una suscripción anual que incluye:", "cancel": "Si cancelas, las funciones Premium se detienen y vuelves a las básicas. No hay reembolsos. La suscripción no protege contra bloqueos.", "pay": "Continuar al pago", "soon": "El pago aún no está activado", "like": "Me gusta", "superLike": "Súper me gusta", "features": [["Insignia de verificación azul", "Aparece junto a tu nombre", "Una insignia azul indica que tu cuenta está suscrita a Premium. No demuestra la identidad ni la fiabilidad del propietario."], ["Estadísticas de tweets", "Sigue tus publicaciones", "Consulta las vistas e interacciones de tus tweets y qué contenido funciona mejor."], ["Cambiar el icono de la app", "Elige tu estilo", "Elige entre iconos exclusivos."], ["Fondos personalizados", "Además de los gratuitos", "Fondos exclusivos para Premium, además de los gratuitos para todos."], ["Stickers Premium", "Para chat, publicaciones y comentarios", "Usa stickers exclusivos en chats, publicaciones y comentarios."], ["Color especial de reacción", "Tus reacciones se distinguen", "Tus reacciones a las publicaciones aparecen con un color especial."]], "notes": ["La suscripción no evita las restricciones ni prohibiciones de la app, y no protege contra bloqueos.", "Si cancelas después de pagar, no se devolverá el importe (no hay política de reembolso).", "Al cancelar, se desactivan todas las funciones exclusivas de Premium y vuelves a las funciones básicas.", "La insignia azul no significa que la cuenta sea auténtica ni prueba una identidad fiable o que su propietario sea de confianza. Solo indica una suscripción Premium.", "Premium te destaca en diseño, uso y quizá en la comunicación, pero no distinguimos entre usuarios básicos y suscriptores. Todos sois bienvenidos, sin condiciones ni niveles.", "La app da la bienvenida a usuarios de todo el mundo, sin requisitos de nacionalidad, color, raza u orientación sexual. Está hecha para que todas las comunidades opinen, en especial la destacada comunidad Gays. No hay restricciones de género.", "La app está disponible para mayores de 13 años."]},
+ ur:{"name": "اردو", "h1": "اپنا تجربہ بہتر بنائیں", "sub": "خصوصی فیچرز جو آپ کے اکاؤنٹ کو نمایاں کرتے ہیں", "featuresTitle": "سبسکرپشن کے فیچرز", "notesTitle": "اہم نوٹس", "subscribe": "سبسکرائب کریں", "price": "20 ڈالر", "perYear": "سالانہ", "terms": "شرائط و ضوابط لاگو ہیں", "close": "بند کریں", "planTitle": "Premium سبسکرپشن کی تفصیلات", "planDesc": "سالانہ سبسکرپشن جس میں شامل ہے:", "cancel": "منسوخی پر Premium فیچرز بند ہو جائیں گے اور آپ بنیادی فیچرز پر واپس آ جائیں گے۔ رقم واپس نہیں ہوگی۔ سبسکرپشن پابندی سے نہیں بچاتی۔", "pay": "ادائیگی جاری رکھیں", "soon": "ادائیگی ابھی فعال نہیں ہے", "like": "پسند", "superLike": "خاص پسند", "features": [["نیلا تصدیقی نشان", "آپ کے نام کے ساتھ دکھائی دیتا ہے", "نیلا نشان بتاتا ہے کہ آپ کا اکاؤنٹ Premium کا سبسکرائبر ہے۔ یہ مالک کی شناخت یا اعتبار ثابت نہیں کرتا۔"], ["ٹویٹ کے اعدادوشمار", "اپنی پوسٹس کی کارکردگی دیکھیں", "اپنی ٹویٹس کے ویوز اور ردعمل دیکھیں اور جانیں کون سا مواد بہتر ہے۔"], ["ایپ کا آئیکن بدلیں", "اپنی پسند کا انداز چنیں", "خصوصی آئیکنز میں سے انتخاب کریں۔"], ["خصوصی پس منظر", "مفت پس منظر کے علاوہ", "Premium سبسکرائبرز کے لیے خصوصی پس منظر، سب کے لیے مفت پس منظر کے ساتھ۔"], ["Premium اسٹیکرز", "چیٹ، پوسٹس اور تبصروں کے لیے", "چیٹ، پوسٹس اور تبصروں میں خصوصی اسٹیکرز استعمال کریں۔"], ["ردعمل کا خاص رنگ", "آپ کا ردعمل الگ نظر آتا ہے", "پوسٹس پر آپ کا ردعمل خاص رنگ میں دکھائی دیتا ہے۔"]], "notes": ["سبسکرپشن ایپ کی پابندیوں اور ممانعتوں سے مستثنیٰ نہیں کرتی اور بلاک ہونے سے نہیں بچاتی۔", "ادائیگی کے بعد منسوخی پر رقم واپس نہیں کی جائے گی (ریفنڈ پالیسی موجود نہیں)۔", "منسوخی پر Premium کے تمام خصوصی فیچرز بند ہو جاتے ہیں اور آپ بنیادی فیچرز پر واپس آ جاتے ہیں۔", "نیلے نشان کا مطلب یہ نہیں کہ اکاؤنٹ اصلی ہے، نہ یہ قابل اعتماد شناخت یا شخص کا ثبوت ہے۔ یہ صرف Premium سبسکرپشن ظاہر کرتا ہے۔", "Premium آپ کو ڈیزائن، استعمال اور شاید رابطے میں نمایاں کرتا ہے، لیکن ہم بنیادی صارف اور سبسکرائبر میں فرق نہیں کرتے۔ بغیر کسی شرط یا درجے کے سب کو خوش آمدید۔", "ایپ دنیا بھر کے تمام صارفین کو خوش آمدید کہتی ہے، قومیت، رنگ، نسل یا جنسی رجحان کی کوئی شرط نہیں۔ یہ دنیا کی تمام برادریوں کے اظہار رائے کے لیے ہے، خصوصاً ممتاز Gays برادری۔ جنس پر کوئی پابندی نہیں۔", "ایپ 13 سال اور اس سے زائد عمر کے لیے دستیاب ہے۔"]},
+ hi:{"name": "हिन्दी", "h1": "अपना अनुभव बेहतर बनाएँ", "sub": "ख़ास सुविधाएँ जो आपके खाते को अलग पहचान देती हैं", "featuresTitle": "सदस्यता की सुविधाएँ", "notesTitle": "ज़रूरी बातें", "subscribe": "सदस्यता लें", "price": "$20", "perYear": "प्रति वर्ष", "terms": "नियम और शर्तें लागू", "close": "बंद करें", "planTitle": "Premium सदस्यता का विवरण", "planDesc": "वार्षिक सदस्यता जिसमें शामिल है:", "cancel": "रद्द करने पर Premium सुविधाएँ बंद हो जाएँगी और आप बुनियादी सुविधाओं पर लौटेंगे। पैसा वापस नहीं होगा। सदस्यता प्रतिबंध से नहीं बचाती।", "pay": "भुगतान जारी रखें", "soon": "भुगतान अभी चालू नहीं है", "like": "पसंद", "superLike": "ख़ास पसंद", "features": [["नीला सत्यापन चिह्न", "आपके नाम के साथ दिखता है", "नीला चिह्न बताता है कि आपका खाता Premium सदस्य है। यह मालिक की पहचान या भरोसेमंद होने का सबूत नहीं है।"], ["ट्वीट के आँकड़े", "अपनी पोस्ट का प्रदर्शन देखें", "अपने ट्वीट के व्यू और प्रतिक्रियाएँ देखें और जानें कौन-सी सामग्री बेहतर चलती है।"], ["ऐप आइकन बदलें", "अपनी पसंद का रूप चुनें", "ख़ास आइकन में से चुनें।"], ["ख़ास पृष्ठभूमि", "मुफ़्त पृष्ठभूमि के अलावा", "सबके लिए मुफ़्त पृष्ठभूमि के साथ Premium सदस्यों के लिए ख़ास पृष्ठभूमि।"], ["Premium स्टिकर", "चैट, पोस्ट और टिप्पणियों के लिए", "चैट, पोस्ट और टिप्पणियों में ख़ास स्टिकर इस्तेमाल करें।"], ["प्रतिक्रिया का ख़ास रंग", "आपकी प्रतिक्रिया अलग दिखती है", "पोस्ट पर आपकी प्रतिक्रिया ख़ास रंग में दिखती है।"]], "notes": ["सदस्यता ऐप के प्रतिबंधों और मनाही से छूट नहीं देती और बैन से नहीं बचाती।", "भुगतान के बाद रद्द करने पर राशि वापस नहीं होगी (कोई रिफ़ंड नीति नहीं है)।", "सदस्यता रद्द होने पर सभी ख़ास Premium सुविधाएँ बंद हो जाती हैं और आप बुनियादी सुविधाओं पर लौटते हैं।", "नीले चिह्न का मतलब यह नहीं कि खाता असली है, न यह भरोसेमंद पहचान या व्यक्ति का सबूत है। यह सिर्फ़ Premium सदस्यता दिखाता है।", "Premium आपको डिज़ाइन, इस्तेमाल और शायद संपर्क में अलग बनाता है, लेकिन हम बुनियादी उपयोगकर्ता और सदस्य में फ़र्क़ नहीं करते। बिना शर्त या स्तर के सबका स्वागत है।", "ऐप दुनिया भर के सभी उपयोगकर्ताओं का स्वागत करता है, राष्ट्रीयता, रंग, नस्ल या यौन रुझान की कोई शर्त नहीं। यह दुनिया के सभी समुदायों की अभिव्यक्ति के लिए है, ख़ासकर विशिष्ट Gays समुदाय। लिंग पर कोई प्रतिबंध नहीं।", "ऐप 13 वर्ष और उससे अधिक आयु के लिए उपलब्ध है।"]},
+ zh:{"name": "中文", "h1": "升级你的体验", "sub": "专属功能让你的账号与众不同", "featuresTitle": "订阅功能", "notesTitle": "重要说明", "subscribe": "订阅", "price": "20 美元", "perYear": "每年", "terms": "须遵守条款和条件", "close": "关闭", "planTitle": "Premium 订阅详情", "planDesc": "年度订阅包含以下功能：", "cancel": "取消后 Premium 功能停止，恢复为基础功能。款项不予退还。订阅不能使账号免于封禁。", "pay": "继续付款", "soon": "付款功能尚未启用", "like": "点赞", "superLike": "特别赞", "features": [["蓝色认证标志", "显示在你的名字旁", "蓝色标志表示该账号订阅了 Premium，并不证明账号主人的身份或可信度。"], ["推文数据统计", "了解帖子表现", "查看推文的浏览量和互动数，了解哪些内容表现最好。"], ["更换应用图标", "选择你喜欢的样式", "从专属图标中选择。"], ["定制背景", "免费背景之外的选择", "除所有人可用的免费背景外，Premium 订阅者还有专属背景。"], ["Premium 贴纸", "用于聊天、帖子和评论", "在聊天、帖子和评论中使用专属贴纸。"], ["专属互动颜色", "你的互动与众不同", "你对帖子的互动会以特别的颜色显示。"]], "notes": ["订阅不能绕过应用的限制和禁令，也不能使账号免于封禁。", "付款后取消订阅，款项不予退还（没有退款政策）。", "取消订阅后，所有 Premium 专属功能停止，恢复为基础功能。", "蓝色标志不代表账号是真实的，也不能证明身份可信或账号主人值得信赖，仅表示该账号订阅了 Premium。", "Premium 让你在设计、使用乃至社交上更突出，但我们不区别对待基础用户和订阅者。欢迎所有人，没有条件和等级之分。", "本应用欢迎世界各地的所有用户，不限国籍、肤色、种族或性取向。它为全世界所有社群表达观点而打造，尤其是出色的 Gays 社群。不限性别。", "本应用仅面向 13 岁及以上用户。"]},
+ id:{"name": "Indonesia", "h1": "Tingkatkan pengalaman Anda", "sub": "Fitur eksklusif yang membuat akun Anda menonjol", "featuresTitle": "Fitur langganan", "notesTitle": "Catatan penting", "subscribe": "Berlangganan", "price": "US$20", "perYear": "per tahun", "terms": "Syarat dan ketentuan berlaku", "close": "Tutup", "planTitle": "Detail langganan Premium", "planDesc": "Langganan tahunan yang mencakup:", "cancel": "Jika dibatalkan, fitur Premium berhenti dan Anda kembali ke fitur dasar. Tidak ada pengembalian dana. Langganan tidak melindungi dari pemblokiran.", "pay": "Lanjut ke pembayaran", "soon": "Pembayaran belum diaktifkan", "like": "Suka", "superLike": "Super suka", "features": [["Lencana verifikasi biru", "Tampil di samping nama Anda", "Lencana biru menunjukkan akun berlangganan Premium. Ini tidak membuktikan identitas atau kepercayaan pemiliknya."], ["Statistik tweet", "Pantau performa postingan", "Lihat jumlah tayangan dan interaksi tweet Anda serta konten mana yang paling berhasil."], ["Ganti ikon aplikasi", "Pilih tampilan favorit", "Pilih dari ikon eksklusif."], ["Latar belakang khusus", "Selain yang gratis", "Latar eksklusif untuk pelanggan Premium, selain latar gratis untuk semua."], ["Stiker Premium", "Untuk obrolan, postingan, dan komentar", "Gunakan stiker eksklusif di obrolan, postingan, dan komentar."], ["Warna reaksi khusus", "Reaksi Anda tampil beda", "Reaksi Anda pada postingan tampil dengan warna khusus."]], "notes": ["Langganan tidak melewati batasan dan larangan di aplikasi, serta tidak melindungi dari pemblokiran.", "Jika dibatalkan setelah membayar, uang tidak dikembalikan (tidak ada kebijakan pengembalian dana).", "Saat langganan dibatalkan, semua fitur eksklusif Premium dihentikan dan Anda kembali ke fitur dasar.", "Lencana biru tidak berarti akun itu asli, bukan bukti identitas tepercaya atau pemiliknya dapat dipercaya. Lencana hanya menunjukkan langganan Premium.", "Premium membuat Anda menonjol dalam desain, pemakaian, dan mungkin pergaulan, tetapi kami tidak membedakan pengguna dasar dan pelanggan. Semua disambut tanpa syarat atau tingkatan.", "Aplikasi menyambut semua pengguna di seluruh dunia, tanpa syarat kebangsaan, warna kulit, ras, atau orientasi seksual. Dibuat agar semua komunitas dapat berpendapat, khususnya komunitas Gays yang istimewa. Tidak ada batasan gender.", "Aplikasi tersedia untuk usia 13 tahun ke atas."]}
+};
+const ARTS = [
+ '<div class="avatar"></div><div class="name"></div><div class="check"></div>',
+ [35,60,45,80,65,95].map((h,i)=>`<i class="bar" style="height:${h}%;animation-delay:${i*.2}s"></i>`).join(""),
+ '<div class="app" style="background:#111">Z</div><div class="app" style="background:linear-gradient(135deg,#7b3ff2,#d94fa0)">Z</div><div class="app" style="background:var(--gold);color:#000">Z</div>',
+ '<div class="phone" style="background:linear-gradient(#ff7a59,#5b2a86)"></div><div class="phone" style="background:linear-gradient(#22d3b0,#0b2b55)"></div><div class="phone" style="background:linear-gradient(#e8c36a,#4a2500)"></div>',
+ '<div class="sticker" style="background:#ff5c8a">WOW</div><div class="sticker" style="background:#2f9bff;transform:rotate(8deg)">COOL</div><div class="sticker" style="background:#e8a11a">TOP</div>',
+ '<svg class="heart vip" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.300 3 4.500 6.600 4.500c2.100 0 3.900 1.200 5.400 3.100 1.500-1.900 3.300-3.100 5.400-3.100 3.600 0 5.700 3.800 4.200 7.200C19.500 16.400 12 21 12 21z"/></svg>'
+];
+
+const $ = id => document.getElementById(id);
+const modal = $("modal");
+let lang, T, lastFocus, current = null;
+
+/* تحديد اللغة: اختيار المستخدم، ثم البلد (من المنطقة الزمنية)، ثم لغة الجهاز */
+const ZONES = {
+  ar:/^(Africa\/(Cairo|Tripoli|Tunis|Algiers|Casablanca|Khartoum)|Asia\/(Riyadh|Dubai|Kuwait|Qatar|Bahrain|Muscat|Aden|Baghdad|Damascus|Amman|Beirut|Gaza|Hebron))$/,
+  fr:/^(Europe\/Paris|Africa\/(Dakar|Abidjan))$/,
+  de:/^Europe\/(Berlin|Vienna)$/,
+  es:/^(Europe\/Madrid|America\/(Mexico_City|Bogota|Lima|Santiago|Caracas|Argentina\/.+))$/,
+  ur:/^Asia\/Karachi$/,
+  hi:/^Asia\/(Kolkata|Calcutta)$/,
+  zh:/^Asia\/(Shanghai|Hong_Kong|Macau|Taipei)$/,
+  id:/^Asia\/(Jakarta|Makassar|Jayapura|Pontianak)$/
+};
+function detect(){
+  try { const saved = localStorage.getItem("lang"); if (I18N[saved]) return saved; } catch(e){}
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  const byPlace = Object.keys(ZONES).find(k => ZONES[k].test(zone));
+  if (byPlace) return byPlace;
+  for (const l of navigator.languages || [navigator.language]){
+    const code = l.slice(0,2).toLowerCase();
+    if (I18N[code]) return code;
+  }
+  return "en";
+}
+
+/* يستبدل الرسم المؤقت بصورتك إن وُجدت */
+function usePhoto(el, src, cls){
+  if (!src) return;
+  const img = document.createElement("img");
+  img.className = "photo " + cls;
+  img.alt = "";
+  img.setAttribute("src", src);
+  el.replaceWith(img);
+}
+
+function art(i, full){
+  const box = document.createElement("div");
+  box.innerHTML = ARTS[i];
+  const [first, second, third] = box.children;
+  if (i === 0){
+    usePhoto(first, MY.avatar, "avatar");
+    if (MY.name){ second.className = "uname"; second.dir = "auto"; second.textContent = MY.name; }
+    usePhoto(third, MY.badge, "badge");
+  }
+  const list = {2: MY.icons, 3: MY.backgrounds, 4: MY.stickers}[i];
+  if (list){
+    const cls = {2: "app", 3: "phone", 4: "stk"}[i];
+    const spare = [...box.children];
+    box.replaceChildren();
+    (full ? list : list.slice(0, 3)).forEach((src, n) => {
+      const el = spare[n % spare.length].cloneNode(true);
+      box.appendChild(el);
+      usePhoto(el, src, cls);
+    });
+  }
+  if (i === 5){
+    first.setAttribute("aria-label", T.superLike);
+    usePhoto(first, MY.heart, "heart vip");
+  }
+  return box.innerHTML;
+}
+
+function fillSheet(){
+  const plan = current === "plan";
+  $("sArt").hidden = plan;
+  $("sPlan").hidden = !plan;
+  if (!plan){
+    $("sArt").className = "art a" + (current+1);
+    $("sArt").innerHTML = art(current, true);
+    $("sArt").classList.toggle("many", $("sArt").children.length > 4);
+  }
+  $("sArt").classList.toggle("pick", [2,3,4].includes(current));
+  if ([2,3,4].includes(current)) $("sArt").querySelectorAll("img").forEach((el, n) => {
+    el.tabIndex = 0;
+    el.setAttribute("role", "button");
+    el.alt = `${T.features[current][0]} ${n+1}`;
+    el.onclick = () => openViewer(el);
+    el.onkeydown = e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); openViewer(el); } };
+  });
+  $("sTitle").textContent = plan ? T.planTitle : T.features[current][0];
+  $("sDesc").textContent = plan ? T.planDesc : T.features[current][2];
+}
+let picked;
+function openViewer(el){
+  picked = el;
+  $("vImg").src = el.src;
+  $("vImg").alt = el.alt;
+  $("vImg").className = current === 3 ? "bg" : current === 4 ? "stk" : "";
+  $("vClose").setAttribute("aria-label", T.close);
+  $("viewer").hidden = false;
+  $("vClose").focus();
+}
+function closeViewer(){
+  $("viewer").hidden = true;
+  picked?.focus();
+}
+$("vClose").onclick = closeViewer;
+$("viewer").onclick = e => { if (e.target === $("viewer")) closeViewer(); };
+
+function openSheet(i){
+  current = i;
+  lastFocus = document.activeElement;
+  fillSheet();
+  modal.querySelector(".sheet").scrollTop = 0;
+  modal.classList.add("open");
+  document.body.style.overflow = "hidden";
+  setTimeout(()=>modal.querySelector(".close").focus(), 50);
+}
+function closeSheet(){
+  modal.classList.remove("open");
+  document.body.style.overflow = "";
+  lastFocus?.focus();
+}
+
+function setLang(code){
+  lang = code; T = I18N[code];
+  document.documentElement.lang = code;
+  document.documentElement.dir = ["ar","ur"].includes(code) ? "rtl" : "ltr";
+  $("lang").value = code;
+  document.querySelectorAll("[data-t]").forEach(el => el.textContent = T[el.dataset.t]);
+  $("ctaLine").textContent = `${T.price} / ${T.perYear} · ${T.terms}`;
+  $("noteList").innerHTML = T.notes.map(n=>`<p>${n}</p>`).join("");
+  document.querySelector(".plan").innerHTML = T.features.map(f=>`<li>${f[0]}</li>`).join("");
+
+  $("list").innerHTML = "";
+  T.features.forEach((f,i)=>{
+    const b = document.createElement("button");
+    b.className = "feature";
+    b.innerHTML = `<span class="num">${i+1}</span><div><b>${f[0]}</b><small>${f[1]}</small></div><span class="arrow"></span>`;
+    b.onclick = () => openSheet(i);
+    $("list").appendChild(b);
+  });
+
+  document.querySelectorAll(".track .row").forEach((row,t)=>{
+    const set = T.features.map((f,i)=>
+      `<button class="slide" data-i="${i}" tabindex="-1"><div class="art a${i+1}">${art(i)}</div><span>${f[0]}</span></button>`);
+    if (t) set.reverse();
+    row.innerHTML = set.join("").repeat(4);
+  });
+}
+
+$("lang").innerHTML = Object.entries(I18N).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join("");
+$("lang").onchange = e => {
+  setLang(e.target.value);
+  try { localStorage.setItem("lang", lang); } catch(err){}
+};
+setLang(detect());
+
+modal.querySelector(".overlay").onclick = closeSheet;
+modal.querySelector(".close").onclick = closeSheet;
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  $("viewer").hidden ? closeSheet() : closeViewer();
+});
+modal.querySelector(".terms").onclick = () => { closeSheet(); $("notes").scrollIntoView({behavior:"smooth"}); };
+document.querySelector(".cta .sub").onclick = () => openSheet("plan");
+
+/* شريطان يتحركان تلقائيًا ويمكن سحبهما */
+document.querySelectorAll(".track").forEach((track, t)=>{
+  const row = track.firstElementChild;
+  const speed = +track.dataset.speed;
+  const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  let x = 0, down = false, moved = false, start = 0, last = 0;
+
+  track.onpointerdown = e => { down = true; moved = false; start = last = e.clientX; };
+  track.onpointermove = e => {
+    if (!down) return;
+    if (!moved && Math.abs(e.clientX - start) > 6){
+      moved = true; track.setPointerCapture(e.pointerId); track.classList.add("drag");
+    }
+    if (moved) x += e.clientX - last;
+    last = e.clientX;
+  };
+  const up = () => { down = false; track.classList.remove("drag"); };
+  track.onpointerup = track.onpointercancel = up;
+  track.onpointerleave = () => { if (!moved) up(); };
+  track.onclick = e => {
+    const card = e.target.closest(".slide");
+    if (card && !moved) openSheet(+card.dataset.i);
+  };
+
+  (function loop(){
+    const half = row.scrollWidth / 2;
+    if (!down && !still) x += speed;
+    x = ((x % half) - half) % half;
+    row.style.transform = `translateX(${x}px)`;
+    requestAnimationFrame(loop);
+  })();
+});
+
+
+/* اربط هنا بوابة الدفع الخاصة بك */
+$("pay").onclick = () => {
+  window.location.href = "https://videoappster.gumroad.com/l/Twitcher";
+};
+
+</script>
+
+
+  <script>
+    // منع النسخ والقص والسحب
+    ["copy", "cut", "dragstart", "selectstart"].forEach((eventName) => {
+      document.addEventListener(eventName, (e) => {
+        const target = e.target;
+        const isEditable =
+          target &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.isContentEditable);
+
+        if (!isEditable) {
+          e.preventDefault();
+        }
+      });
+    });
+
+    // منع قائمة الزر الأيمن خارج الحقول القابلة للتعديل
+    document.addEventListener("contextmenu", (e) => {
+      const target = e.target;
+      const isEditable =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable);
+
+      if (!isEditable) {
+        e.preventDefault();
+      }
+    });
+
+    // منع اختصارات شائعة مثل Ctrl+C, Ctrl+X, Ctrl+U, Ctrl+S و F12
+    document.addEventListener("keydown", (e) => {
+      const target = e.target;
+      const isEditable =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable);
+
+      const key = e.key.toLowerCase();
+      const isDevToolsShortcut =
+        e.key === "F12" ||
+        ((e.ctrlKey || e.metaKey) && e.shiftKey && ["i", "j", "c"].includes(key));
+
+      const isBlockedPageShortcut =
+        (e.ctrlKey || e.metaKey) && ["u", "s"].includes(key);
+
+      const isBlockedCopyShortcut =
+        !isEditable && (e.ctrlKey || e.metaKey) && ["c", "x", "a"].includes(key);
+
+      if (isDevToolsShortcut || isBlockedPageShortcut || isBlockedCopyShortcut) {
+        e.preventDefault();
+      }
+    });
+  </script>
+</body>
+</html>
