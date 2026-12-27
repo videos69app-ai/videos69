@@ -2390,6 +2390,7 @@ body.tz-locked:not(:has(#tzGate [data-s="signup"]:not(.tz-hide):not([hidden]))):
 
         <li class="icon-text-item" id="premiumMenuItem"><a href="#" onclick="openIcons(); return false;"><i class="fas fa-plus"></i><span><b>Premium</b></span></a></li>
         <li class="icon-text-item" id="zxSubMenuItem" style="display:none;"><a href="#" onclick="zxOpenSub(); return false;"><i class="fas fa-id-card"></i><span><b>إعدادات الاشتراك</b></span></a></li>
+        <li class="icon-text-item" id="zxContentMenuItem" style="display:none;"><a href="#" onclick="zxOpenContent(); return false;"><i class="fas fa-photo-video"></i><span><b>المحتوى</b></span></a></li>
         <li class="icon-text-item" id="adminPanelMenuItem" style="display:none;" onclick="openAdminPanel()">
             <a href="#" onclick="return false;" style="color:#f39c12;"><i class="fas fa-user-shield" style="color:#f39c12;"></i><span><b>لوحة التحكم</b></span></a>
         </li>
@@ -5176,60 +5177,48 @@ async function autoIncrementViews(postId) {
 }
 
 /* ==================== LIKE / DISLIKE ==================== */
-async function toggleLike(postId, btnEl) {
+function paintReactions(postId, p, btnEl) {
+    var st = getPostDisplayStats(p, p.commentsCount || 0);
+    var bars = Array.prototype.slice.call(document.querySelectorAll('.post-card[data-zx-id="' + postId + '"] .post-actions'));
+    if (btnEl && btnEl.parentElement && bars.indexOf(btnEl.parentElement) < 0) bars.push(btnEl.parentElement);
+    bars.forEach(function (bar) {
+        var b = bar.querySelectorAll('.post-action-btn');
+        [['likes', 'liked'], ['dislikes', 'disliked']].forEach(function (k, i) {
+            if (!b[i]) return;
+            b[i].classList.toggle(k[1], (p[k[0]] || []).indexOf(currentUserKey) > -1);
+            var c = b[i].querySelector('.count');
+            if (c) c.textContent = formatCountNum(st[k[0]]);
+        });
+    });
+}
+async function toggleReaction(postId, btnEl, field, cls) {
     if (!currentUserKey) { alert(t('login_first')); return; }
     try {
-        var fb = await getFB();
-        var postRef = fb.doc(fb.db, 'posts', postId);
-        var snap = await fb.getDoc(postRef);
-        if (!snap.exists()) return;
-        var d = snap.data();
-        var likes = Array.isArray(d.likes) ? d.likes.slice() : [];
-        var dislikes = Array.isArray(d.dislikes) ? d.dislikes.slice() : [];
-        var idx = likes.indexOf(currentUserKey);
-        if (idx > -1) { likes.splice(idx, 1); btnEl.classList.remove('liked'); }
-        else {
-            likes.push(currentUserKey);
-            btnEl.classList.add('liked');
-            var dIdx = dislikes.indexOf(currentUserKey);
-            if (dIdx > -1) dislikes.splice(dIdx, 1);
-        }
-        await fb.setDoc(postRef, { likes: likes, dislikes: dislikes }, { merge: true });
-        btnEl.querySelector('.count').textContent = likes.length;
-        var disBtn = btnEl.parentElement.querySelectorAll('.post-action-btn')[1];
-        if (disBtn) {
-            disBtn.querySelector('.count').textContent = dislikes.length;
-            if (dislikes.indexOf(currentUserKey) === -1) disBtn.classList.remove('disliked');
+        var other = field === 'likes' ? 'dislikes' : 'likes';
+        var p = await window.zx.getPost(postId); // من الذاكرة: استجابة فورية
+        if (!p) return;
+        var me = currentUserKey;
+        var without = function (a) { return (a || []).filter(function (x) { return x !== me; }); };
+        var before = { likes: p.likes || [], dislikes: p.dislikes || [] };
+        var on = before[field].indexOf(me) < 0;
+        p[field] = on ? without(p[field]).concat(me) : without(p[field]);
+        if (on) p[other] = without(p[other]);
+        paintReactions(postId, p, btnEl);
+        if (btnEl) btnEl.classList.toggle(cls, on);
+        try {
+            var fb = await getFB(), F = firebase.firestore.FieldValue, upd = {};
+            upd[field] = on ? F.arrayUnion(me) : F.arrayRemove(me);
+            if (on) upd[other] = F.arrayRemove(me);
+            await fb.updateDoc(fb.doc(fb.db, 'posts', postId), upd);
+        } catch (e) {
+            p.likes = before.likes; p.dislikes = before.dislikes;
+            paintReactions(postId, p, btnEl);
+            throw e;
         }
     } catch (e) { console.warn(e); }
 }
-async function toggleDislike(postId, btnEl) {
-    if (!currentUserKey) { alert(t('login_first')); return; }
-    try {
-        var fb = await getFB();
-        var postRef = fb.doc(fb.db, 'posts', postId);
-        var snap = await fb.getDoc(postRef);
-        if (!snap.exists()) return;
-        var d = snap.data();
-        var likes = Array.isArray(d.likes) ? d.likes.slice() : [];
-        var dislikes = Array.isArray(d.dislikes) ? d.dislikes.slice() : [];
-        var idx = dislikes.indexOf(currentUserKey);
-        if (idx > -1) { dislikes.splice(idx, 1); btnEl.classList.remove('disliked'); }
-        else {
-            dislikes.push(currentUserKey);
-            btnEl.classList.add('disliked');
-            var lIdx = likes.indexOf(currentUserKey);
-            if (lIdx > -1) likes.splice(lIdx, 1);
-        }
-        await fb.setDoc(postRef, { likes: likes, dislikes: dislikes }, { merge: true });
-        btnEl.querySelector('.count').textContent = dislikes.length;
-        var likeBtn = btnEl.parentElement.querySelectorAll('.post-action-btn')[0];
-        if (likeBtn) {
-            likeBtn.querySelector('.count').textContent = likes.length;
-            if (likes.indexOf(currentUserKey) === -1) likeBtn.classList.remove('liked');
-        }
-    } catch (e) { console.warn(e); }
-}
+async function toggleLike(postId, btnEl) { return toggleReaction(postId, btnEl, 'likes', 'liked'); }
+async function toggleDislike(postId, btnEl) { return toggleReaction(postId, btnEl, 'dislikes', 'disliked'); }
 
 /* ==================== CREATE POST (صور + فيديو + PDF) ==================== */
 function setPostMediaType(type) {
@@ -5949,8 +5938,39 @@ async function uploadToSxcu(file, onProgress) {
     var direct = /\.[A-Za-z0-9]{2,5}$/.test(j.url) ? j.url : j.url + '.' + ext;
     return { url: direct, embed: null, filecode: j.url.split('/').pop(), fileId: j.url.split('/').pop(), filePath: null, messageId: null, chatId: null, host: 'sxcu', downloadPage: j.url, removePassword: j.del_url || null };
 }
-/* الرفع الجديد كله عبر take-me-to.space فقط */
-async function uploadNewFile(file, onProgress) { return uploadToTakeMeTo(file, onProgress); }
+/* ===== YourImageShare — رفع الصور الجديدة فقط ===== */
+window.YIS_UPLOAD = 'https://yourimageshare.com/api';
+window.YIS_KEY = 'ejaNclucHYQu0y8i';
+async function uploadToYourImageShare(file, onProgress) {
+    if (file.type !== 'image/gif' && !/\.gif$/i.test(file.name || '')) { try { file = await compressImageFile(file, 1600, 0.82); } catch (e) {} }
+    var form = new FormData();
+    form.append('uploads', file, file.name || 'image.jpg');
+    form.append('visibility', 'unlisted');
+    var d = await new Promise(function (resolve, reject) {
+        var x = new XMLHttpRequest();
+        x.open('POST', window.YIS_UPLOAD + '?key=' + encodeURIComponent(window.YIS_KEY), true);
+        x.timeout = 600000;
+        if (onProgress) x.upload.onprogress = function (e) { if (e.lengthComputable) onProgress(Math.min(95, Math.round(e.loaded / e.total * 95))); };
+        x.onload = function () {
+            var r = null; try { r = JSON.parse(x.responseText); } catch (e) {}
+            if (r && r.type === 'success' && r.data && r.data.src) return resolve(r.data);
+            if (x.status === 429) return reject(new Error('وصلنا للحد الأقصى لرفع الصور حالياً، حاول بعد قليل.'));
+            reject(new Error('YourImageShare: ' + ((r && r.errors) || ('HTTP ' + x.status))));
+        };
+        x.onerror = function () { reject(new Error('تعذر الوصول إلى YourImageShare. تحقق من الإنترنت.')); };
+        x.ontimeout = function () { reject(new Error('انتهت مهلة الرفع.')); };
+        x.onabort = function () { reject(new Error('تم إلغاء الرفع')); };
+        x.send(form);
+    });
+    if (typeof onProgress === 'function') onProgress(100);
+    return { url: d.src, embed: null, filecode: d.id, fileId: d.id, filePath: null, messageId: null, chatId: null, host: 'yourimageshare', downloadPage: d.direct || null, removePassword: null };
+}
+/* الرفع الجديد: الصور على YourImageShare، والفيديو وباقي الملفات على End2End */
+async function uploadNewFile(file, onProgress) {
+    var type = String(file.type || '');
+    var isImage = type.indexOf('image/') === 0 || (!type && /\.(jpe?g|png|gif|webp|bmp)$/i.test(file.name || ''));
+    return isImage ? uploadToYourImageShare(file, onProgress) : uploadToEnd2End(file, onProgress);
+}
 /* ===== FileDitch — قديم: للروابط الموجودة فقط (بدون مفتاح) ===== */
 window.FILEDITCH_UPLOAD = 'https://new.fileditch.com/upload.php';
 async function uploadToFileDitch(file, onProgress) {
@@ -5979,7 +5999,7 @@ async function uploadToFileDitch(file, onProgress) {
     if (typeof onProgress === 'function') onProgress(100);
     return { url: j.url, embed: null, filecode: j.filename || name, fileId: j.filename || name, filePath: null, messageId: null, chatId: null, host: 'fileditch', downloadPage: null, removePassword: null };
 }
-/* ===== End2End.tech — قديم: للروابط الموجودة فقط (بدون مفتاح) ===== */
+/* ===== End2End.tech — رفع الفيديو والملفات الجديدة (بدون مفتاح) ===== */
 window.END2END_UPLOAD = 'https://api.end2end.tech/upload';
 window.END2END_DOWNLOAD = 'https://api.end2end.tech/download?id=';
 async function uploadToEnd2End(file, onProgress) {
@@ -11875,10 +11895,6 @@ body.zx-settings #header-wrapper, body.zx-settings footer, body.zx-settings #fab
 
 .post-actions .post-action-btn { min-width: 0; padding-left: 3px !important; padding-right: 3px !important; position: relative; z-index: 2; }
 /* تأثيرات المناسبات: لا تستقبل اللمس */
-body[data-occasion] .post-actions { position: relative; overflow: hidden; border-radius: 14px; }
-body[data-occasion] .post-actions::after { content: var(--oc-art); position: absolute; left: 0; right: 0; top: -100%; height: 200%; white-space: pre; text-align: center; font-size: 12px; line-height: 22px; letter-spacing: 14px; overflow: hidden; opacity: .22; pointer-events: none; z-index: 1; animation: zxFall 7s linear infinite; }
-@keyframes zxFall { from { transform: translateY(0); } to { transform: translateY(50%); } }
-@media (prefers-reduced-motion: reduce) { body[data-occasion] .post-actions::after { animation: none; } }
 </style>
 <script>
 (function(){
@@ -12023,8 +12039,7 @@ async function decorate(card){
         if (!show && qlist.length) show = qlist[qlist.length - 1];
         if (show) {
           var who = await person(show.by);
-          var banner = el('<div class="zx-quote"><small><i class="fas fa-retweet"></i> <b>' + esc(who.name || who.username || '') + '</b> ' + zxRepostWord() + '</small>' + (show.text ? '<div class="zx-quote-text" dir="auto">' + linkifyMentions(show.text) + '</div>' : '') + '</div>');
-          card.prepend(banner);
+          if (!card.querySelector('.zx-quote')) card.prepend(repostBanner(who, show.by, show.text));
         }
       }
     } catch(qe){}
@@ -12055,41 +12070,44 @@ function paintSaved(b, on, count){
 function paintRepost(b, p){ b.querySelector('.count').textContent = formatCountNum(Math.max(arr(p.reposts).length, p.fakeRepostsCount || 0) + (window.zxGrowth ? zxGrowth(p) : 0)); b.classList.toggle('zx-on', arr(p.reposts).indexOf(currentUserKey) > -1); }
 async function toggleSave(id, btn){
   if (!need()) return;
-  var wasOn = false;
+  id = String(id || '');
+  window.zxRxLock = Date.now();
+  var key = currentUserKey;
+  var paint = function(on, cnt){
+    if (btn) paintSaved(btn, on, cnt);
+    document.querySelectorAll('.post-card[data-zx-id="' + id + '"] .zx-bm').forEach(function(b){ paintSaved(b, on, cnt); });
+  };
   try {
-    id = String(id || '');
-    window.zxRxLock = Date.now();
-    wasOn = !!(btn && btn.classList.contains('zx-on'));
-    paintSaved(btn, !wasOn);   // تحديث فوري للزر قبل انتظار الشبكة
-    var mp = await Promise.all([me(true), getPost(id, true)]);
-    var m = mp[0], p = mp[1];
+    var m = await me(), p = await getPost(id); // من الذاكرة بدون انتظار الشبكة
     var saved = arr(m.saved).map(String);
     var on = saved.indexOf(id) < 0;
-    var list = on ? saved.concat([id]) : saved.filter(function(x){ return x !== id; });
-    // حدّث قائمة المستخدم + قائمة الحفظ على التغريدة نفسه (للعدّ)
-    var saves = arr(p && p.saves).map(String).filter(function(x){ return x !== currentUserKey; });
-    if (on) saves.push(currentUserKey);
-    await Promise.all([
-      save('profiles', currentUserKey, { saved: list }),
-      save('posts', id, { saves: saves, savesCount: saves.length })
-    ]);
-    myData.saved = list;
-    if (p) { p.saves = saves; p.savesCount = saves.length; }
-    if (posts[id]) { posts[id].saves = saves; posts[id].savesCount = saves.length; }
-    if (window.zx && zx.posts && zx.posts[id]) { zx.posts[id].saves = saves; zx.posts[id].savesCount = saves.length; }
-    var cnt = saves.length;
-    try { if (on && p && window.zxLog) zxLog('save', p.author, { postId: id }); } catch(e){}
-    paintSaved(btn, on, cnt);
-    document.querySelectorAll('.post-card[data-zx-id="' + id + '"] .zx-bm').forEach(function(b){ paintSaved(b, on, cnt); });
+    var saves = arr(p && p.saves).map(String).filter(function(x){ return x !== key; });
+    if (on) saves.push(key);
+    var apply = function(isOn, list){
+      var others = arr(myData.saved).map(String).filter(function(x){ return x !== id; });
+      myData.saved = isOn ? others.concat([id]) : others;
+      if (p) { p.saves = list; p.savesCount = list.length; }
+      paint(isOn, list.length);
+    };
+    var oldSaves = arr(p && p.saves).slice();
+    apply(on, saves);
     try { if (window.toast) toast(on ? tx('تم الحفظ في المحفوظات', 'Saved to bookmarks') : tx('أُزيل من المحفوظات', 'Removed from saved')); } catch(e){}
     try {
-      var onSaved = document.querySelector('.zx-tabs button.on[data-k="saved"]');
-      if (onSaved) {
-        var box = document.querySelector('#accountPage .posts-container:not(.zx-hidden)');
-        if (box && typeof fillList === 'function') fillList(box, 'saved', currentUserKey);
-      }
-    } catch(e2){}
-  } catch(err){ console.warn(err); try { paintSaved(btn, wasOn); } catch(e3){} alert(err.message || err); }
+      var fb = await getFB(), F = firebase.firestore.FieldValue;
+      var writes = Promise.all([
+        fb.setDoc(fb.doc(fb.db, 'profiles', key), { saved: on ? F.arrayUnion(id) : F.arrayRemove(id) }, { merge: true }),
+        p ? fb.updateDoc(fb.doc(fb.db, 'posts', id), { saves: on ? F.arrayUnion(key) : F.arrayRemove(key), savesCount: saves.length }) : null
+      ]);
+      refreshProfileTabs();
+      await writes;
+    } catch(err){ apply(!on, oldSaves); refreshProfileTabs(); throw err; }
+    try { if (on && p && window.zxLog) zxLog('save', p.author, { postId: id }); } catch(e){}
+  } catch(err){ console.warn(err); alert(err.message || err); }
+}
+function repostBanner(who, by, text){
+  var b = el('<div class="zx-quote"><small><i class="fas fa-retweet"></i> <b>' + esc(who.name || who.username || '') + '</b> ' + zxRepostWord() + '</small>' + (text ? '<div class="zx-quote-text" dir="auto">' + linkifyMentions(text) + '</div>' : '') + '</div>');
+  b.dataset.by = by;
+  return b;
 }
 async function repost(id, btn){
   if (!need()) return;
@@ -12116,14 +12134,44 @@ async function repost(id, btn){
     var i = order.indexOf(lang); if (i < 0) i = 1;
     return arr[i] || arr[1] || arr[0] || key;
   }
-  var p = await getPost(id, true); if (!p) return;
+  var p = await getPost(id); if (!p) return; // من الذاكرة لفتح النافذة فوراً
   var mine = arr(p.reposts).indexOf(currentUserKey) > -1;
   async function apply(on, quote){
-    var fresh = await getPost(id, true), list = arr(fresh.reposts).filter(function(x){ return x !== currentUserKey; });
-    var quotes = (fresh.repostQuotes || []).filter(function(q){ return q.by !== currentUserKey; });
-    if (on) { list.push(currentUserKey); if (quote) quotes.push({ by: currentUserKey, text: quote, at: new Date().toISOString() }); }
-    await save('posts', id, { reposts: list, repostQuotes: quotes });
-    fresh.reposts = list; fresh.repostQuotes = quotes; if (posts[id]) { posts[id].reposts = list; posts[id].repostQuotes = quotes; } if (window.zx && zx.posts && zx.posts[id]) { zx.posts[id].reposts = list; zx.posts[id].repostQuotes = quotes; } paintRepost(btn, fresh); try { document.querySelectorAll('.post-card[data-zx-id="'+id+'"] .zx-rp').forEach(function(b){ paintRepost(b, fresh); }); } catch(e){}
+    var key = currentUserKey;
+    var fresh = await getPost(id); if (!fresh) return;
+    var old = { reposts: arr(fresh.reposts), repostQuotes: arr(fresh.repostQuotes), repostedAt: fresh.repostedAt || {} };
+    var list = old.reposts.filter(function(x){ return x !== key; });
+    var quotes = old.repostQuotes.filter(function(q){ return q.by !== key; });
+    var times = Object.assign({}, old.repostedAt); delete times[key];
+    var now = new Date().toISOString();
+    if (on) { list.push(key); times[key] = now; if (quote) quotes.push({ by: key, text: quote, at: now }); }
+    var who = {};
+    function show(state, isOn){
+      Object.assign(fresh, state);
+      paintRepost(btn, fresh);
+      document.querySelectorAll('.post-card[data-zx-id="' + id + '"]').forEach(function(card){
+        var b = card.querySelector('.zx-rp'); if (b) paintRepost(b, fresh);
+        card.querySelectorAll('.zx-quote').forEach(function(q){ if (q.dataset.by === key || isOn) q.remove(); });
+        if (isOn) card.prepend(repostBanner(who, key, quote));
+      });
+    }
+    var next = { reposts: list, repostQuotes: quotes, repostedAt: times };
+    if (on) who = (await person(key)) || {};
+    show(next, on);
+    try {
+      var fb = await getFB(), F = firebase.firestore.FieldValue, ref = fb.doc(fb.db, 'posts', id);
+      // نقرأ أحدث نسخة قبل الكتابة حتى لا نمسح تعليقات الآخرين
+      var snap = await fb.getDoc(ref); if (!snap.exists()) throw new Error('post-not-found');
+      var server = snap.data();
+      var sq = arr(server.repostQuotes).filter(function(q){ return q.by !== key; });
+      if (on && quote) sq.push({ by: key, text: quote, at: now });
+      var st = Object.assign({}, server.repostedAt || {}); delete st[key]; if (on) st[key] = now;
+      var upd = { reposts: on ? F.arrayUnion(key) : F.arrayRemove(key), repostQuotes: sq };
+      // لو قواعد قاعدة البيانات ترفض الحقل الجديد repostedAt تتم إعادة النشر بدونه
+      var write = fb.updateDoc(ref, Object.assign({ repostedAt: st }, upd)).catch(function(e){ if (!e || e.code !== 'permission-denied') throw e; return fb.updateDoc(ref, upd); });
+      refreshProfileTabs();
+      await write;
+    } catch(e){ show(old, false); refreshProfileTabs(); throw e; }
     try { if (window.toast) toast(on ? (quote ? rpT('doneQuote') : rpT('done')) : rpT('undone')); } catch(e){}
   }
   if (mine) {
@@ -12196,7 +12244,7 @@ async function openDetail(id){
 }
 window.zxOpenPost = openDetail;
 window.zxBuildCard = async function(id, p){ posts[id] = p; return buildCard(id, p); };
-window.zx = { buildCard: buildCard, getPost: getPost, posts: posts, allPosts: allPosts, person: person, people: people, modal: modal, save: save, me: me, profile: profile, report: report, closeDetail: closeDetail,
+window.zx = { toggleSave: toggleSave, buildCard: buildCard, getPost: getPost, posts: posts, allPosts: allPosts, person: person, people: people, modal: modal, save: save, me: me, profile: profile, report: report, closeDetail: closeDetail,
   feed: function(){ return feed; }, forget: function(key){ delete people[key]; } };
 var _openComments = window.openCommentsSheet;
 window.openCommentsSheet = function(id){ if ($('zxDetail') && currentPostIdForComments === id) { $('commentInput').focus(); return; } return _openComments.apply(this, arguments); };
@@ -12238,7 +12286,8 @@ $('publicPostsContainer').before(feedTabs);
 
 /* ---------- تبويبات البروفايل ---------- */
 async function fillList(box, kind, key){
-  box.innerHTML = '<div class="zx-note"><i class="fas fa-spinner fa-spin"></i></div>';
+  var view = kind + '|' + key;
+  if (box.zxView !== view) { box.zxView = view; box.innerHTML = '<div class="zx-note"><i class="fas fa-spinner fa-spin"></i></div>'; }
   var token = box.zxToken = {};
   try {
     var list = await allPosts();
@@ -12253,11 +12302,18 @@ async function fillList(box, kind, key){
       if (kind === 'reposts') return arr(p.reposts).map(String).indexOf(String(key)) > -1;
       return arr(p.likes).map(String).indexOf(String(key)) > -1 || arr(p.dislikes).map(String).indexOf(String(key)) > -1 || mineComments[x.id];
     });
+    // المعاد نشره يترتب حسب وقت إعادة النشر وليس تاريخ التغريدة الأصلي
+    var when = function(x){
+      var p = x.data, q = arr(p.repostQuotes).filter(function(v){ return v.by === key; })[0];
+      var rt = p.author !== key && ((p.repostedAt || {})[key] || (q && q.at));
+      return new Date(rt || p.createdAt || 0).getTime() || 0;
+    };
+    if (kind === 'all' || kind === 'reposts') list.sort(function(a, b){ return when(b) - when(a); });
     if (kind === 'all' || kind === 'videos') { var pins = arr((await profile(key)).pinnedPosts), rank = function(x){ var n = pins.indexOf(x.id); return n < 0 ? 99 : n; }; list.sort(function(a, b){ return rank(a) - rank(b); }); }
     var cards = [];
     for (var i = 0; i < list.length; i++) {
       var c = await buildCard(list[i].id, list[i].data);
-      if (kind === 'reposts' || (kind === 'all' && list[i].data.author !== key)) { var who = await person(key), q = (list[i].data.repostQuotes || []).filter(function(v){ return v.by === key; })[0]; c.prepend(el('<div class="zx-quote"><small><i class="fas fa-retweet"></i> ' + esc(who.name || '') + ' ' + zxRepostWord() + '</small>' + (q ? linkifyMentions(q.text) : '') + '</div>')); }
+      if (kind === 'reposts' || (kind === 'all' && list[i].data.author !== key)) { var who = await person(key), q = (list[i].data.repostQuotes || []).filter(function(v){ return v.by === key; })[0]; c.prepend(repostBanner(who, key, q && q.text)); }
       cards.push(c);
     }
     if (box.zxToken !== token) return;
@@ -12276,6 +12332,14 @@ var pubTabs = tabs([['all', 'الكل', 'All'], ['posts', 'التغريدات', 
 });
 $('pubPostsSection').prepend(pubTabs); $('pubPostsSection').appendChild(pubBox);
 var profileShown = false;
+// إعادة تحميل التبويب المفتوح حتى يظهر الحفظ وإعادة النشر فوراً
+function refreshProfileTabs(){
+  [[myTabs, myBox, currentUserKey], [pubTabs, pubBox, currentViewingProfileKey]].forEach(function(x){
+    var on = x[0].querySelector('button.on');
+    if (on && x[2] && !x[1].classList.contains('zx-hidden')) fillList(x[1], on.dataset.k, x[2]);
+  });
+}
+wrap('switchTab', function(id){ if (id === 'accountPage') refreshProfileTabs(); });
 function syncProfileTabs(){
   var show = $('profileView').style.display !== 'none' && !!currentUserKey;
   myTabs.classList.toggle('zx-hidden', !show);
@@ -12581,11 +12645,8 @@ function occasion(){
   var test = new URLSearchParams(location.search).get('occasion');
   var chosen = localStorage.getItem('zxSiteEffect') || '';
   var o = localStorage.getItem('effectsOff') ? '' : (chosen || test || occasionFor(new Date()));
-  var art = { christmas: '❄', newyear: '✨', ramadan: '🌙', eid: '🎉', easter: '🌸', hearts: '❤', stars: '⭐', balloons: '🎈' }[o];
-  if (!art) { document.body.removeAttribute('data-occasion'); return; }
-  var rows = []; for (var i = 0; i < 8; i++) rows.push(i % 2 ? '  ' + art + '    ' + art + '   ' + art : art + '   ' + art + '     ' + art);
-  var all = rows.concat(rows).join('\\A ');
-  document.body.dataset.occasion = o; document.body.style.setProperty('--oc-art', '"' + all + '"');
+  if (!o || o === 'none') { document.body.removeAttribute('data-occasion'); return; }
+  document.body.dataset.occasion = o;
 }
 window.zxOccasion = occasion; occasion();
 
@@ -13115,19 +13176,6 @@ function reloadProfiles(){
 }
 
 /* ---------- مزامنة الأرقام في كل أماكن ظهور التغريدة ---------- */
-['toggleLike', 'toggleDislike'].forEach(function(name){
-  var fn = window[name];
-  window[name] = async function(id){
-    await fn.apply(this, arguments);
-    if (!currentUserKey) return;
-    var p = await Z.getPost(id, true); if (!p) return;
-    var st = getPostDisplayStats(p, 0);
-    document.querySelectorAll('.post-card[data-zx-id="' + id + '"] .post-actions').forEach(function(bar){
-      var b = bar.querySelectorAll('.post-action-btn');
-      [['likes', 'liked'], ['dislikes', 'disliked']].forEach(function(k, i){ b[i].classList.toggle(k[1], arr(p[k[0]]).indexOf(currentUserKey) > -1); b[i].querySelector('.count').textContent = formatCountNum(st[k[0]]); });
-    });
-  };
-});
 var _comment = window.submitComment;
 window.submitComment = async function(){
   var id = currentPostIdForComments;
@@ -13279,14 +13327,7 @@ window.zxPostMenu = async function(id, quick){
       var kept = !!currentUserKey && arr((await Z.me(true)).saved).indexOf(id) > -1;
       acts.unshift(['fa-bookmark', kept ? zxMenuT('unsave') : zxMenuT('save'), async function(){
         if (!currentUserKey) { alert(t('login_first')); return; }
-        var mine_ = await Z.me(true), on = mine_.saved.indexOf(id) < 0;
-        var list = on ? mine_.saved.concat(id) : mine_.saved.filter(function(x){ return x !== id; });
-        var pf = await Z.getPost(id, true), sv = arr(pf && pf.saves).map(String).filter(function(x){ return x !== currentUserKey; });
-        if (on) sv.push(currentUserKey);
-        await Promise.all([Z.save('profiles', currentUserKey, { saved: list }), Z.save('posts', id, { saves: sv, savesCount: sv.length })]); mine_.saved = list;
-        if (Z.posts[id]) { Z.posts[id].saves = sv; Z.posts[id].savesCount = sv.length; }
-        document.querySelectorAll('.post-card[data-zx-id="' + id + '"] .zx-bm').forEach(function(b){ b.classList.toggle('zx-on', on); b.querySelector('i').className = (on ? 'fas' : 'far') + ' fa-bookmark'; var c = b.querySelector('.count'); if (c) c.textContent = formatCountNum(sv.length); });
-        if (window.toast) toast(on ? tx('تمت الإضافة إلى المحفوظات', 'Saved') : tx('أُزيل من المحفوظات', 'Removed'));
+        await Z.toggleSave(id, null);
       }]);
       if (canDownload(p)) acts.unshift(['fa-download', zxMenuT('download'), function(){ return download(p, quick.k); }]);
     }
@@ -14666,6 +14707,7 @@ function layers(){
   document.querySelectorAll('.modal, #postActionSheet').forEach(function(n){ if (shown(n) && n.id !== 'badgeVerifyModal' && getComputedStyle(n).opacity !== '0') add(n); });
   if ($('zxReels')) out.push(function(){ var x = document.querySelector('#zxReels .zx-unrotate'); if (x && !x.hidden) x.click(); else zxCloseReels(); });
   if ($('zxDetail')) out.push(function(){ Z.closeDetail(); });
+  if ($('zxContent')) out.push(function(){ zxCloseContent(); });
   if ($('sidebar') && $('sidebar').classList.contains('active')) out.push(function(){ $('sidebar').classList.remove('active'); $('sidebar-overlay').classList.remove('active'); });
   if (shown($('communityGate'))) out.push(function(){ hide($('communityGate')); });
   return out;
@@ -14785,13 +14827,28 @@ function pickEffect(){
 }
 var effectRow = el('<button type="button" class="zx-row" hidden><i class="fas fa-wand-magic-sparkles"></i><span><b></b><small></small></span><em>›</em></button>');
 effectRow.onclick = pickEffect;
+var fxRow = el('<button type="button" class="zx-row" hidden><i class="fas fa-snowflake"></i><span><b></b><small></small></span><em></em></button>');
+fxRow.onclick = function(){
+  var off = !store('effectsOff'); store('effectsOff', off ? '1' : ''); zxOccasion(); paintEffectRow();
+};
 function paintEffectRow(){
   var set = document.querySelector('.zx-set'); if (!set) return;
-  if (!effectRow.isConnected) { var snow = set.querySelector('.fa-snowflake'); if (!snow) return; snow.closest('.zx-row').after(effectRow); }
-  effectRow.hidden = currentBadgeType !== 'black';
+  if (!effectRow.isConnected) {
+    var lang = set.querySelector('.fa-language'); if (!lang) return;
+    var anchor = lang.closest('.zx-row').nextElementSibling || lang.closest('.zx-row'); // بعد أزرار اللغة
+    anchor.after(fxRow, effectRow);
+  }
+  var bt = window.currentBadgeType || (typeof currentBadgeType !== 'undefined' ? currentBadgeType : '');
+  fxRow.hidden = !(bt === 'black' || bt === 'normal'); // المالك والتوثيق الأزرق
+  effectRow.hidden = bt !== 'black';
+  var on = !store('effectsOff');
+  fxRow.querySelector('b').textContent = tx('تأثيرات المناسبات', 'Occasion effects');
+  fxRow.querySelector('small').textContent = on ? tx('مفعّلة على هذا الجهاز', 'On for this device') : tx('متوقفة على هذا الجهاز', 'Off for this device');
+  fxRow.querySelector('em').textContent = on ? '✓' : '✕';
   var b = effectRow.querySelector('b'), s = effectRow.querySelector('small'), a = tx('تأثير التطبيق للجميع', 'App effect for everyone'), c = tx('للمالك فقط', 'Owner only');
   if (b.dataset.v !== a) { b.dataset.v = a; b.textContent = a; s.textContent = c; }
 }
+setInterval(function(){ if (document.body.classList.contains('zx-settings')) paintEffectRow(); }, 1000);
 var _sw2 = window.switchTab;
 window.switchTab = function(id){ var r = _sw2.apply(this, arguments); if (id === 'settingsPage') paintEffectRow(); return r; };
 window.addEventListener('app-language', function(){ setTimeout(paintEffectRow, 80); });
@@ -16447,18 +16504,24 @@ button#tzCamBtn.tz-btn.gray:focus {
     });
   }
   function stopWatch() { if (unwatch) { unwatch(); unwatch = null; } }
+  /* المستخدم الذي دخل من قبل على هذا الجهاز يفتح فوراً، والتحقق يتم في الخلفية */
+  function remembered(uid) { try { return localStorage.getItem('zxEntered') === uid; } catch (e) { return false; } }
+  function remember(uid) { try { if (uid) localStorage.setItem('zxEntered', uid); else localStorage.removeItem('zxEntered'); } catch (e) {} }
+  function deny(name) { remember(null); opened = null; screen(name); }
   async function evaluate(user) {
     var mine = ++run; stopWatch();
     if (!user) { var was = opened; opened = null; if (was) { location.reload(); return; } screen('welcome'); return; }
     var key = user.email.toLowerCase();
-    if (!opened) { say(''); screen('loading'); }
+    var fast = remembered(user.uid);
+    if (fast && opened !== user.uid) enter(user);
+    else if (!opened) { say(''); screen('loading'); }
     try {
-      var admin = (await wait(db.collection('admins').doc(user.uid).get(), 'فحص صلاحية المدير')).exists;
-      if (mine !== run) return;
-      if (!admin && !user.emailVerified) { screen('verify'); return; }
       var member = db.collection('members').doc(key);
-      var isIn = admin || (await wait(member.get(), 'فحص العضوية')).exists;
+      var both = await wait(Promise.all([db.collection('admins').doc(user.uid).get(), member.get()]), 'فحص العضوية');
+      var admin = both[0].exists;
       if (mine !== run) return;
+      if (!admin && !user.emailVerified) { deny('verify'); return; }
+      var isIn = admin || both[1].exists;
       /* دخول مباشر بدون انتظار موافقة الإدارة */
       if (!isIn) {
         var ref = db.collection('joinRequests').doc(key);
@@ -16467,7 +16530,7 @@ button#tzCamBtn.tz-btn.gray:focus {
         var d = req.exists ? (req.data() || {}) : {};
         if (d.status === 'rejected') {
           $('tzReason').textContent = d.reason || tzT('rejected_default');
-          screen('rejected');
+          deny('rejected');
           return;
         }
         await wait(member.set({
@@ -16478,32 +16541,39 @@ button#tzCamBtn.tz-btn.gray:focus {
           active: true
         }, { merge: true }), 'تفعيل العضوية');
         if (mine !== run) return;
-        isIn = true;
       }
-      if (isIn) {
-        await wait(open(user), 'فتح الحساب');
-        return;
-      }
-    } catch (e) { if (mine !== run) return; console.error(e); screen('login'); say(e.message || explain(e)); }
-  }
-  async function open(user) {
-    var key = user.email.toLowerCase();
-    try { await window.tzMediaSession(true); } catch (e) { console.warn('media session', e); }
-    var ref = db.collection('profiles').doc(key);
-    var existing = await ref.get();
-    var r = {}; try { r = (await db.collection('joinRequests').doc(key).get()).data() || {}; } catch (e) {}
-    if (!existing.exists) {
-      await ref.set({ name: r.name || key.split('@')[0], username: r.username || key.split('@')[0], email: key, emailVerified: true, bio: '', website: '', avatar: r.selfie || null, cover: null, privacy: 'public', followers: [], following: [], pinnedChats: [], joined: new Date().toISOString() });
-    } else {
-      var cur = existing.data() || {};
-      if (!cur.avatar && r.selfie) {
-        await ref.set({ avatar: r.selfie }, { merge: true });
-      }
+      remember(user.uid);
+      if (opened === user.uid) { ensureProfile(user).catch(function (e) { console.warn(e); }); return; }
+      await wait(open(user), 'فتح الحساب');
+    } catch (e) {
+      if (mine !== run) return; console.error(e);
+      if (fast) return; /* مشكلة شبكة مؤقتة: لا نطرد مستخدماً مسجلاً */
+      screen('login'); say(e.message || explain(e));
     }
+  }
+  function enter(user) {
     opened = user.uid; say(''); stopCam();
     document.body.classList.remove('tz-locked');
+    if (window.tzMediaSession) window.tzMediaSession(true).catch(function (e) { console.warn('media session', e); });
     if (window.currentPage !== 'accountPage') switchTab('morePage');
     setTimeout(function () { ['loadStories', 'checkUnreadMessages', 'refreshBellCount', 'loadGlobalChatBg'].forEach(function (n) { try { window[n](); } catch (e) {} }); }, 300);
+  }
+  async function ensureProfile(user) {
+    var key = user.email.toLowerCase();
+    var ref = db.collection('profiles').doc(key);
+    var existing = await ref.get();
+    var cur = existing.exists ? (existing.data() || {}) : null;
+    if (cur && cur.avatar) return;
+    var r = {}; try { r = (await db.collection('joinRequests').doc(key).get()).data() || {}; } catch (e) {}
+    if (!cur) {
+      await ref.set({ name: r.name || key.split('@')[0], username: r.username || key.split('@')[0], email: key, emailVerified: true, bio: '', website: '', avatar: r.selfie || null, cover: null, privacy: 'public', followers: [], following: [], pinnedChats: [], joined: new Date().toISOString() });
+    } else if (r.selfie) {
+      await ref.set({ avatar: r.selfie }, { merge: true });
+    }
+  }
+  async function open(user) {
+    await ensureProfile(user);
+    enter(user);
   }
   auth.onAuthStateChanged(function (u) { if (!busy) evaluate(u); });
 
@@ -19517,6 +19587,436 @@ footer#foot>div>a,.zxDeskItem a{padding:12px!important}
     busy = false;
   }
   setInterval(repaint, 1500);
+})();
+</script>
+<style>
+#zxContent{position:fixed;inset:0;z-index:9990;background:var(--card-bg);color:var(--text-color);overflow-y:auto;font-family:inherit}
+#zxContent .zc-head{position:sticky;top:0;z-index:2;background:var(--card-bg);border-bottom:1px solid var(--border-color);padding:10px}
+#zxContent .zc-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+#zxContent button,#zxContent select{font:inherit;font-size:13px;border:1px solid var(--border-color);background:var(--content-bg);color:var(--text-color);border-radius:12px;padding:9px 12px;cursor:pointer}
+#zxContent button.on,#zxContent button.zc-main{background:var(--tab-active-color,#1d9bf0);border-color:transparent;color:#fff;font-weight:bold}
+#zxContent .zc-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+#zxContent .zc-tabs button{flex:1 0 auto;white-space:nowrap}
+#zxContent .zc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;padding:10px}
+#zxContent .zc-grid.list{grid-template-columns:1fr}
+#zxContent .zc-item{border:1px solid var(--border-color);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+#zxContent .zc-thumb{aspect-ratio:1;background:#000;display:flex;align-items:center;justify-content:center;color:#fff;font-size:30px;overflow:hidden}
+#zxContent .zc-thumb img,#zxContent .zc-thumb video{width:100%;height:100%;object-fit:cover}
+#zxContent .zc-info{padding:8px;font-size:12px;display:flex;flex-direction:column;gap:4px;min-width:0}
+#zxContent .zc-info b,#zxContent .zc-info a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit}
+#zxContent .zc-acts{display:flex;gap:6px;padding:0 8px 8px}
+#zxContent .zc-acts button{flex:1;padding:8px 4px}
+#zxContent .zc-status{font-size:13px;opacity:.85}
+</style>
+<script>
+/* ===== قسم المحتوى — لصاحب التوثيق البني/الأسود فقط ===== */
+(function(){
+var $ = function(id){ return document.getElementById(id); };
+var en = function(){ var l = localStorage.getItem('lang'); return !!l && l !== 'ar'; };
+var tx = function(a, b){ return en() ? b : a; };
+var arr = function(a){ return Array.isArray(a) ? a : []; };
+var esc = function(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return '&#' + c.charCodeAt(0) + ';'; }); };
+var isOwner = function(){ try { return !!currentUserKey && currentBadgeType === 'black'; } catch(e){ return false; } };
+var say = function(m){ if (window.toast) toast(m); };
+
+var SECTIONS = [['video', 'المقاطع', 'Videos'], ['image', 'الصور', 'Photos'], ['file', 'ملفات أخرى', 'Other files'], ['link', 'الروابط', 'Links'], ['avatar', 'صور البروفايل', 'Profile photos'], ['cover', 'أغلفة البروفايل', 'Covers'], ['chat', 'محادثاتي', 'My chats']];
+var data = { video: [], image: [], file: [], link: [], avatar: [], cover: [], chat: [] };
+var tab = 'video', source = '', format = '', shown = 24, job = null;
+
+/* ---------- جمع المحتوى ---------- */
+function extOf(url, name){
+  var dm = /^data:[a-z]+\/([a-z0-9]+)/i.exec(url); if (dm) return dm[1].toLowerCase().replace('jpeg', 'jpg');
+  var m = /[?&]file=[^&#]*\.([a-z0-9]{2,5})(?:[&#]|$)/i.exec(url) || /\.([a-z0-9]{2,5})$/i.exec(name || '') || /\.([a-z0-9]{2,5})$/i.exec(String(url).split(/[?#]/)[0]);
+  return m ? m[1].toLowerCase() : '';
+}
+/* روابط التشغيل (بث/يوتيوب/مشغل خارجي) ليست ملفات يمكن تنزيلها */
+function streamOnly(u){ return /\.m3u8(\?|#|$)|youtube\.com|youtu\.be|twitch\.tv|videodelivery\.net|lulu(stream|vdo)/i.test(u); }
+function collect(posts, stories, profiles, messages){
+  var out = { video: [], image: [], file: [], link: [], avatar: [], cover: [], chat: [] }, seen = {};
+  function add(type, url, o){
+    url = String(url || '').trim(); if (!url || seen[type + url]) return; seen[type + url] = 1;
+    var it = Object.assign({ type: type, sec: type, url: url }, o);
+    if (type === 'avatar' || type === 'cover') it.type = 'image';
+    it.ext = type === 'link' ? '' : extOf(url, it.name);
+    out[type].push(it);
+  }
+  function links(text, o){ (String(text || '').match(/(?:https?:\/\/|www\.)[^\s<>"'،]+/gi) || []).forEach(function(u){ u = u.replace(/[.,;:!?)\]]+$/, ''); add('link', /^www\./i.test(u) ? 'https://' + u : u, o); }); }
+  posts.forEach(function(x){
+    var p = x.data; if (p.privacy === 'private') return;
+    var o = { id: x.id, author: p.author, at: p.createdAt, source: 'post' };
+    var at = arr(p.attachments);
+    if (at.length) at.forEach(function(a){ add(a.t === 'video' ? 'video' : a.t === 'image' ? 'image' : 'file', a.url, Object.assign({ name: a.name }, o)); });
+    else if (p.mediaType === 'video' || p.videoHls || p.videoUid || p.lulustreamCode) {
+      var vids = arr(p.videos).length > 1 ? p.videos : [{ url: p.videoHls || p.playbackUrl || p.mediaUrl || arr(p.mediaUrls)[0] || p.lulustreamEmbed || (p.videoUid ? 'https://videodelivery.net/' + p.videoUid + '/manifest/video.m3u8' : ''), fileId: p.telegramFileId, poster: p.posterUrl }];
+      vids.forEach(function(v){ add('video', v.url, Object.assign({ fileId: v.fileId, poster: v.poster }, o)); });
+    } else if (p.mediaType === 'pdf' || p.pdfUrl) add('file', p.pdfUrl || p.mediaUrl || arr(p.mediaUrls)[0], Object.assign({ name: p.pdfName, fileId: p.telegramFileId }, o));
+    else (arr(p.mediaUrls).length ? p.mediaUrls : [p.mediaUrl]).forEach(function(u){ add('image', u, o); });
+    links(p.caption, o);
+  });
+  stories.forEach(function(x){
+    var s = x.data, o = { id: x.id, author: s.author, at: s.createdAt, source: 'story' };
+    if (s.videoUrl) add('video', s.videoUrl, Object.assign({ fileId: s.telegramFileId, poster: s.posterUrl }, o));
+    else if (s.imageUrl) add('image', s.imageUrl, o);
+    if (s.liveUrl) add('link', s.liveUrl, o);
+    links(s.caption, o);
+  });
+  profiles.forEach(function(x){
+    var p = x.data, o = { id: x.id, author: x.id, at: p.joined, source: 'profile' };
+    if (p.avatar && !(typeof DEFAULT_AVATAR !== 'undefined' && p.avatar === DEFAULT_AVATAR)) add('avatar', p.avatar, o);
+    add('cover', p.cover, o);
+  });
+  /* محادثاتي: الرسائل في المحادثات التي أنا طرف فيها فقط */
+  messages.forEach(function(x){
+    var g = x.data, f = g.file, url = g.audio || (f && f.url); if (!url) return;
+    var t = String((f && f.type) || ''), kind = g.audio ? 'file' : /^image\//.test(t) ? 'image' : /^video\//.test(t) ? 'video' : 'file';
+    add('chat', url, { id: x.id, author: g.from, at: g.createdAt, source: 'chat', type: kind, name: f && f.name });
+  });
+  Object.keys(out).forEach(function(k){ out[k].sort(function(a, b){ return new Date(b.at || 0) - new Date(a.at || 0); }); });
+  return out;
+}
+async function load(){
+  var fb = await getFB();
+  var list = function(s){ var a = []; s.forEach(function(d){ a.push({ id: d.id, data: d.data() || {} }); }); return a; };
+  var all = function(name){ return fb.getDocs(fb.collection(fb.db, name)).then(list); };
+  var chats = fb.getDocs(fb.query(fb.collection(fb.db, 'chats'), fb.where('participants', 'array-contains', currentUserKey))).then(list)
+    .then(function(c){ return Promise.all(c.map(function(x){ return fb.getDocs(fb.collection(fb.db, 'chats', x.id, 'messages')).then(list); })); })
+    .then(function(a){ return [].concat.apply([], a); })
+    .catch(function(e){ console.warn(e); return []; });
+  var r = await Promise.all([all('posts'), all('stories'), all('profiles'), chats]);
+  data = collect(r[0], r[1], r[2], r[3]);
+}
+
+/* ---------- الرابط المباشر والتنزيل ---------- */
+async function resolve(it){
+  var u = it.url;
+  if (u.indexOf('firestore-blob:') === 0) { u = await resolveFirestoreBlobUrl(u); if (!u) throw new Error('blob'); return u; }
+  var tg = /^(https:\/\/api\.telegram\.org\/file\/[^#]+)#tg=([\w-]+)/.exec(u);
+  if (tg) return await zxMediaUrl(tg[1], tg[2], null, true);
+  if (window.zxMediaUrl) u = await zxMediaUrl(u, it.fileId, it.at);
+  return u;
+}
+function fileName(it){
+  var ext = it.ext || (it.type === 'video' ? 'mp4' : it.type === 'image' ? 'jpg' : 'bin');
+  var base = it.name ? String(it.name).replace(/\.[a-z0-9]{2,5}$/i, '') : it.type;
+  var d = new Date(it.at || 0), day = !it.at || isNaN(d) ? '' : d.toISOString().slice(0, 10);
+  var h = 0; for (var i = 0; i < it.url.length; i++) h = (h * 31 + it.url.charCodeAt(i)) >>> 0;
+  return (base + (day ? '_' + day : '') + '_' + h.toString(36)).replace(/[\\\/:*?"<>|#&]+/g, '-') + '.' + ext;
+}
+function save(href, name){ var a = document.createElement('a'); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+async function fetchAndSave(it, signal){
+  var u = await resolve(it);
+  if (streamOnly(u)) throw new Error('stream');
+  if (isCloudVideo(u)) { save(u.replace('/upload/', '/upload/fl_attachment/'), fileName(it)); return; }
+  var r = await fetch(u, { signal: signal }); if (!r.ok) throw new Error('HTTP ' + r.status);
+  var link = URL.createObjectURL(await r.blob());
+  save(link, fileName(it));
+  setTimeout(function(){ URL.revokeObjectURL(link); }, 60000);
+}
+function isCloudVideo(u){ return /res\.cloudinary\.com\/.+\/video\/upload\//.test(u); }
+
+/* ---------- ملف مضغوط ZIP (بدون ضغط إضافي: الصور والمقاطع مضغوطة أصلاً) ---------- */
+var CRC = (function(){ var t = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(bytes){ var c = 0xFFFFFFFF; for (var i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function le(values){ var out = []; values.forEach(function(v){ for (var i = 0; i < v[1]; i++) out.push((v[0] >>> (8 * i)) & 255); }); return new Uint8Array(out); }
+function newZip(){
+  var parts = [], dir = [], offset = 0, count = 0;
+  var now = new Date(), time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1), date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  return {
+    get size(){ return offset; }, get count(){ return count; },
+    add: async function(name, blob){
+      var nm = new TextEncoder().encode(name), crc = crc32(new Uint8Array(await blob.arrayBuffer())), n = blob.size;
+      var head = le([[0x04034b50, 4], [20, 2], [0x0800, 2], [0, 2], [time, 2], [date, 2], [crc, 4], [n, 4], [n, 4], [nm.length, 2], [0, 2]]);
+      parts.push(head, nm, blob);
+      dir.push(le([[0x02014b50, 4], [20, 2], [20, 2], [0x0800, 2], [0, 2], [time, 2], [date, 2], [crc, 4], [n, 4], [n, 4], [nm.length, 2], [0, 2], [0, 2], [0, 2], [0, 2], [0, 4], [offset, 4]]), nm);
+      offset += head.length + nm.length + n; count++;
+    },
+    blob: function(){
+      var dirSize = dir.reduce(function(a, b){ return a + b.length; }, 0);
+      var end = le([[0x06054b50, 4], [0, 2], [0, 2], [count, 2], [count, 2], [dirSize, 4], [offset, 4], [0, 2]]);
+      return new Blob(parts.concat(dir, [end]), { type: 'application/zip' });
+    }
+  };
+}
+async function fetchBlob(it, signal){
+  var u = await resolve(it);
+  if (streamOnly(u)) throw new Error('stream');
+  var r = await fetch(u, { signal: signal }); if (!r.ok) throw new Error('HTTP ' + r.status);
+  return await r.blob();
+}
+/* حد الجزء الواحد حتى لا تمتلئ ذاكرة الهاتف */
+var PART_LIMIT = 600 * 1048576;
+
+/* ---------- سجل ما تم تنزيله (على هذا الجهاز) ---------- */
+function doneMap(){ try { return JSON.parse(localStorage.getItem('zxContentDl') || '{}') || {}; } catch(e){ return {}; } }
+function doneKey(u){ if (u.indexOf('data:') !== 0) return u; var h = 0; for (var i = 0; i < u.length; i++) h = (h * 31 + u.charCodeAt(i)) >>> 0; return 'data:' + h.toString(36) + ':' + u.length; }
+function markDone(type, urls){ try { var m = doneMap(), s = m[type] || (m[type] = {}); urls.forEach(function(u){ s[doneKey(u)] = 1; }); localStorage.setItem('zxContentDl', JSON.stringify(m)); } catch(e){} }
+function isDone(type, u){ var s = doneMap()[type] || {}; return !!s[doneKey(u)]; }
+
+function filtered(){
+  return data[tab].filter(function(it){ return (!source || (tab === 'chat' ? it.type : it.source) === source) && (!format || it.ext === format); });
+}
+function downloadLinksFile(list, label){
+  var link = URL.createObjectURL(new Blob([list.join('\r\n')], { type: 'text/plain;charset=utf-8' }));
+  save(link, label + '.txt'); setTimeout(function(){ URL.revokeObjectURL(link); }, 60000);
+}
+async function directLinks(list){
+  var out = [];
+  for (var i = 0; i < list.length; i++) { try { var u = await resolve(list[i]); if (u.indexOf('data:') !== 0) out.push(u); } catch(e){} }
+  return out;
+}
+async function copy(text){
+  if (!text) { say(tx('لا يوجد رابط للنسخ', 'No link to copy')); return; }
+  try { await navigator.clipboard.writeText(text); say(tx('تم النسخ', 'Copied')); }
+  catch(e){ prompt(tx('انسخ الرابط', 'Copy the link'), text); }
+}
+
+async function runDownload(list){
+  if (job) return;
+  var type = tab, ctrl = new AbortController(), failed = [], ok = 0;
+  job = ctrl; paintBar();
+  if (type === 'link') {
+    downloadLinksFile(list.map(function(i){ return i.url; }), 'links'); markDone(type, list.map(function(i){ return i.url; }));
+    job = null; paintBar(); return;
+  }
+  var zip = newZip(), inZip = [], part = 1;
+  var label = { video: 'videos', image: 'photos', file: 'files', avatar: 'profile-photos', cover: 'covers', chat: 'my-chats' }[type] + '_' + new Date().toISOString().slice(0, 10);
+  function flush(last){
+    if (!zip.count) return;
+    var link = URL.createObjectURL(zip.blob());
+    save(link, label + (part > 1 || !last ? '_part' + part : '') + '.zip');
+    setTimeout(function(){ URL.revokeObjectURL(link); }, 120000);
+    markDone(type, inZip); ok += inZip.length; part++; zip = newZip(); inZip = [];
+  }
+  try {
+    /* عدة ملفات تُسحب معاً، والإضافة إلى الملف المضغوط واحدة تلو الأخرى */
+    var next = 0, done = 0, queue = Promise.resolve();
+    var path = function(it){ return (type === 'chat' ? it.type + 's/' : '') + fileName(it); };
+    var progress = function(){ status(tx('جاري تجميع الملف المضغوط ', 'Building ZIP ') + done + ' / ' + list.length); };
+    var worker = async function(){
+      while (next < list.length && !ctrl.signal.aborted) {
+        var it = list[next++], blob = null;
+        try { blob = await fetchBlob(it, ctrl.signal); }
+        catch(e){ if (!ctrl.signal.aborted) failed.push(it); }
+        if (!blob) { done++; progress(); continue; }
+        queue = queue.then((function(it, blob){ return async function(){
+          if (zip.count && zip.size + blob.size > PART_LIMIT) flush(false);
+          await zip.add(path(it), blob); inZip.push(it.url); done++; progress();
+        }; })(it, blob));
+        await queue;
+      }
+    };
+    progress();
+    var workers = []; for (var w = 0; w < 6; w++) workers.push(worker());
+    await Promise.all(workers);
+    if (!ctrl.signal.aborted) flush(true);
+  } catch(e){ console.warn(e); job = null; paintBar(); status(tx('تعذر إنشاء الملف المضغوط: ', 'Could not build ZIP: ') + e.message); return; }
+  var stopped = ctrl.signal.aborted;
+  job = null; paintBar();
+  status((stopped ? tx('تم الإيقاف. ', 'Stopped. ') : '') + tx('داخل الملف المضغوط ', 'In the ZIP: ') + ok + tx(' من ', ' of ') + list.length + (failed.length ? tx(' — تعذر تنزيل ', ' — failed: ') + failed.length : ''));
+  if (failed.length && $('zxContent')) {
+    var m = zx.modal('<b>' + tx('تعذر تنزيل ', 'Could not download ') + failed.length + '</b><p style="font-size:13px;line-height:1.6">' + tx('بعض الخدمات تمنع التنزيل من داخل الصفحة. احفظ روابطها وافتحها من الكمبيوتر.', 'Some hosts block in-page downloads. Save their links and open them on a computer.') + '</p><button class="main" data-txt>' + tx('تنزيل ملف الروابط', 'Download links file') + '</button><button data-copy>' + tx('نسخ الروابط', 'Copy links') + '</button><button data-close>' + tx('إغلاق', 'Close') + '</button>');
+    var ready = directLinks(failed);
+    m.querySelector('[data-txt]').onclick = async function(){ downloadLinksFile(await ready, type + '-failed-links'); };
+    m.querySelector('[data-copy]').onclick = async function(){ copy((await ready).join('\n')); };
+  }
+}
+function downloadPressed(){
+  if (job) { job.abort(); return; }
+  var type = tab, list = filtered(); if (!list.length) { say(tx('لا يوجد محتوى', 'Nothing here')); return; }
+  var fresh = list.filter(function(i){ return !isDone(type, i.url); });
+  if (fresh.length === list.length) { runDownload(list); return; }
+  var m = zx.modal('<b>' + (fresh.length ? tx('يوجد محتوى جديد: ', 'New items: ') + fresh.length : tx('لا يوجد جديد منذ آخر تنزيل', 'Nothing new since last download')) + '</b>' +
+    (fresh.length ? '<button class="main" data-new>' + tx('تنزيل الجديد', 'Download new') + ' (' + fresh.length + ')</button>' : '') +
+    '<button data-all>' + tx('تنزيل الكل مرة أخرى', 'Download all again') + ' (' + list.length + ')</button><button data-close>' + tx('إلغاء', 'Cancel') + '</button>');
+  if (fresh.length) m.querySelector('[data-new]').onclick = function(){ m.remove(); runDownload(fresh); };
+  m.querySelector('[data-all]').onclick = function(){ m.remove(); runDownload(list); };
+}
+
+/* ---------- الصفحة ---------- */
+function status(s){ var n = document.querySelector('#zxContent .zc-status'); if (n) n.textContent = s; }
+function paintBar(){
+  var b = document.querySelector('#zxContent [data-dl]'); if (!b) return;
+  var n = filtered().length;
+  b.innerHTML = job ? '<i class="fas fa-stop"></i> ' + tx('إيقاف التنزيل', 'Stop') : '<i class="fas fa-download"></i> ' + (tab === 'link' ? tx('تنزيل ملف كل الروابط', 'Download all links file') : tx('تنزيل الكل (ملف مضغوط)', 'Download all (ZIP)')) + ' (' + n + ')';
+}
+function card(it){
+  var d = document.createElement('div'); d.className = 'zc-item';
+  var date = it.at ? new Date(it.at).toLocaleDateString(en() ? 'en-GB' : 'ar-EG-u-nu-latn') : '';
+  var src = { story: tx('قصة', 'Story'), post: tx('منشور', 'Post'), profile: tx('بروفايل', 'Profile'), chat: tx('محادثة', 'Chat') }[it.source];
+  var thumb = '';
+  if (it.type === 'image') thumb = '<div class="zc-thumb"><img loading="lazy" alt=""></div>';
+  else if (it.type === 'video') thumb = '<div class="zc-thumb">' + (it.poster ? '<img loading="lazy" alt="">' : streamOnly(it.url) ? '<i class="fas fa-broadcast-tower"></i>' : '<video muted playsinline preload="metadata"></video>') + '</div>';
+  var title = it.type === 'link' ? '<a href="' + esc(/^https?:/i.test(it.url) ? it.url : '#') + '" target="_blank" rel="noopener noreferrer" dir="ltr">' + esc(it.url) + '</a>' : '<b>' + (it.type === 'file' ? '<i class="fas fa-file"></i> ' : '') + esc(it.name || (it.ext || it.type).toUpperCase()) + '</b>';
+  d.innerHTML = thumb + '<div class="zc-info">' + title + '<span class="zc-who"></span><span>' + src + ' · ' + esc(date) + '</span></div><div class="zc-acts">' +
+    (it.type === 'link' ? '' : '<button data-get title="' + tx('تنزيل', 'Download') + '"><i class="fas fa-download"></i></button><button data-open title="' + tx('فتح', 'Open') + '"><i class="fas fa-external-link-alt"></i></button>') +
+    '<button data-copy><i class="fas fa-link"></i> ' + tx('نسخ', 'Copy') + '</button></div>';
+  if (it.author) zx.person(it.author).then(function(a){ d.querySelector('.zc-who').textContent = a.name || a.username || ''; }, function(){});
+  var media = d.querySelector('.zc-thumb img, .zc-thumb video');
+  if (media) {
+    var target = media.tagName === 'IMG' && it.poster && it.type === 'video' ? Object.assign({}, it, { url: it.poster, fileId: null }) : it;
+    resolve(target).then(function(u){ media.src = media.tagName === 'VIDEO' ? u + '#t=0.1' : u; }, function(){});
+  }
+  var get = d.querySelector('[data-get]');
+  if (get) get.onclick = async function(){
+    get.disabled = true;
+    try { await fetchAndSave(it); markDone(it.sec, [it.url]); }
+    catch(e){
+      try { var u = await resolve(it); window.open(u, '_blank', 'noopener'); say(tx('تعذر التنزيل المباشر، تم فتح الرابط', 'Direct download failed, link opened')); }
+      catch(x){ say(tx('تعذر التنزيل', 'Download failed')); }
+    }
+    get.disabled = false;
+  };
+  var open = d.querySelector('[data-open]');
+  if (open) open.onclick = async function(){ try { var u = await resolve(it); if (u.indexOf('data:') === 0) { openFirestorePdf(it.url); return; } window.open(u, '_blank', 'noopener'); } catch(e){ say(tx('تعذر فتح الملف', 'Cannot open')); } };
+  d.querySelector('[data-copy]').onclick = async function(){ try { var u = await resolve(it); if (u.indexOf('data:') === 0) { say(tx('هذا الملف مخزن داخل قاعدة البيانات ولا يملك رابطاً، استخدم التنزيل', 'This file has no link, use download')); return; } copy(u); } catch(e){ say(tx('تعذر نسخ الرابط', 'Cannot copy')); } };
+  return d;
+}
+function options(select, all, values, label){
+  select.innerHTML = '<option value="">' + all + '</option>' + values.map(function(v){ return '<option value="' + esc(v) + '">' + esc(label(v)) + '</option>'; }).join('');
+}
+function uniq(a){ return a.filter(function(v, i){ return v && a.indexOf(v) === i; }).sort(); }
+function render(){
+  var page = $('zxContent'); if (!page) return;
+  page.querySelectorAll('.zc-tabs button').forEach(function(b){ b.classList.toggle('on', b.dataset.k === tab); b.querySelector('small').textContent = ' ' + data[b.dataset.k].length; });
+  var sel = page.querySelectorAll('select'), label = { post: tx('المنشورات', 'Posts'), story: tx('القصص', 'Stories') };
+  var kinds = { image: tx('الصور', 'Photos'), video: tx('المقاطع', 'Videos'), file: tx('ملفات أخرى', 'Other files') };
+  if (tab === 'chat') options(sel[0], tx('الكل: صور ومقاطع وملفات', 'All kinds'), uniq(data[tab].map(function(i){ return i.type; })), function(v){ return kinds[v]; });
+  else options(sel[0], tx('كل الأنواع: منشورات وقصص', 'All sources'), uniq(data[tab].map(function(i){ return i.source; })), function(v){ return label[v]; });
+  sel[0].style.display = tab === 'avatar' || tab === 'cover' ? 'none' : '';
+  options(sel[1], tx('كل الصيغ', 'All formats'), uniq(data[tab].map(function(i){ return i.ext; })), function(v){ return v.toUpperCase(); });
+  sel[0].value = source; sel[1].value = format;
+  sel[1].style.display = tab === 'link' ? 'none' : '';
+  var grid = page.querySelector('.zc-grid'), list = filtered();
+  grid.className = 'zc-grid' + (tab === 'link' || tab === 'file' ? ' list' : ''); grid.innerHTML = '';
+  list.slice(0, shown).forEach(function(it){ grid.appendChild(card(it)); });
+  if (!list.length) grid.innerHTML = '<p style="text-align:center;opacity:.7">' + tx('لا يوجد محتوى', 'Nothing here') + '</p>';
+  page.querySelector('[data-more]').style.display = list.length > shown ? '' : 'none';
+  paintBar();
+}
+function close(){ if (job) job.abort(); var p = $('zxContent'); if (p) p.remove(); }
+window.zxCloseContent = close;
+window.zxOpenContent = async function(){
+  try { $('sidebar').classList.remove('active'); $('sidebar-overlay').classList.remove('active'); } catch(e){}
+  // تأكيد الصلاحية من الخادم قبل الفتح
+  await refreshBlackBadgeFromServer();
+  if (!isOwner()) { alert(tx('هذا القسم متاح للمالك فقط', 'Owner only')); return; }
+  close();
+  var page = document.createElement('div'); page.id = 'zxContent'; page.dir = en() ? 'ltr' : 'rtl';
+  page.innerHTML = '<div class="zc-head"><div class="zc-row" style="margin:0"><button data-back aria-label="back"><i class="fas fa-arrow-' + (en() ? 'left' : 'right') + '"></i></button><b style="flex:1;font-size:18px">' + tx('المحتوى', 'Content') + '</b><button data-reload aria-label="reload"><i class="fas fa-sync"></i></button></div>' +
+    '<div class="zc-row zc-tabs">' + SECTIONS.map(function(s){ return '<button data-k="' + s[0] + '">' + tx(s[1], s[2]) + '<small></small></button>'; }).join('') + '</div>' +
+    '<div class="zc-row"><select></select><select></select></div>' +
+    '<div class="zc-row"><button class="zc-main" data-dl style="flex:1"></button><button data-links><i class="fas fa-link"></i> ' + tx('نسخ كل الروابط', 'Copy all links') + '</button></div>' +
+    '<div class="zc-status" style="margin-top:6px"></div></div><div class="zc-grid"></div><div style="text-align:center;padding:10px 10px 30px"><button data-more>' + tx('عرض المزيد', 'Show more') + '</button></div>';
+  document.body.appendChild(page);
+  page.querySelector('[data-back]').onclick = close;
+  page.querySelector('[data-dl]').onclick = downloadPressed;
+  page.querySelector('[data-links]').onclick = async function(){
+    var list = filtered(); status(tx('جاري تجهيز الروابط...', 'Preparing links...'));
+    var links = await directLinks(list); status('');
+    copy(links.join('\n'));
+  };
+  page.querySelectorAll('.zc-tabs button').forEach(function(b){ b.onclick = function(){ if (job) return; tab = b.dataset.k; source = ''; format = ''; shown = 24; status(''); render(); }; });
+  var sel = page.querySelectorAll('select');
+  sel[0].onchange = function(){ source = this.value; shown = 24; render(); };
+  sel[1].onchange = function(){ format = this.value; shown = 24; render(); };
+  page.querySelector('[data-more]').onclick = function(){
+    var list = filtered(), grid = page.querySelector('.zc-grid');
+    list.slice(shown, shown + 24).forEach(function(it){ grid.appendChild(card(it)); });
+    shown += 24; this.style.display = list.length > shown ? '' : 'none';
+  };
+  async function reload(){
+    status(tx('جاري تحميل المحتوى...', 'Loading...'));
+    try { await load(); status(''); render(); } catch(e){ console.warn(e); status(e.message || String(e)); }
+  }
+  page.querySelector('[data-reload]').onclick = function(){ if (!job) reload(); };
+  reload();
+};
+
+/* إظهار عنصر القائمة للمالك فقط */
+function sync(){
+  var item = $('zxContentMenuItem'); if (item) item.style.display = isOwner() ? '' : 'none';
+  if (!isOwner() && $('zxContent')) close();
+}
+setInterval(sync, 1500); sync();
+})();
+</script>
+<style>
+/* شاشة الدخول والانتظار تغطي الشاشة كاملة حتى لو 100vh أقصر من الشاشة الفعلية */
+html body #tzGate{position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;height:auto!important;max-height:none!important}
+html body #tzGate::before{position:fixed!important}
+html body.tz-locked{height:100%!important;min-height:100%!important}
+</style>
+<style>
+/* ===== تأثيرات المناسبات في شريط أزرار المنشور ===== */
+.post-card .post-actions.zx-fxbar{position:relative;isolation:isolate;border-radius:16px}
+.post-actions.zx-fxbar>.post-action-btn{position:relative;z-index:2}
+.zx-fx{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:1;opacity:0;transition:opacity .9s ease;background:linear-gradient(100deg,var(--fx-a),transparent 45%,var(--fx-b))}
+.zx-fx.show{opacity:1}
+.zx-fx::before{content:'';position:absolute;top:0;left:8%;right:8%;height:1px;background:linear-gradient(90deg,transparent,var(--fx-line),transparent)}
+.zx-fx i{position:absolute;top:0;width:var(--s);height:var(--s);opacity:0;color:var(--c);animation:zxDrift var(--d) linear var(--w) infinite;filter:drop-shadow(0 0 1.5px rgba(255,255,255,.6))}
+.zx-fx i svg{display:block;width:100%;height:100%;fill:currentColor}
+.zx-fx.rise i{animation-name:zxRise}
+.zx-fx.twinkle i{top:var(--y);animation-name:zxTwinkle}
+.zx-fx.paused i{animation-play-state:paused}
+@keyframes zxDrift{0%{transform:translate3d(0,-10px,0) rotate(0);opacity:0}25%{opacity:var(--o)}65%{opacity:var(--o)}100%{transform:translate3d(var(--x),46px,0) rotate(var(--r));opacity:0}}
+@keyframes zxRise{0%{transform:translate3d(0,46px,0) scale(.8);opacity:0}25%{opacity:var(--o)}65%{opacity:var(--o)}100%{transform:translate3d(var(--x),-12px,0) scale(1.05);opacity:0}}
+@keyframes zxTwinkle{0%,100%{transform:scale(.4) rotate(0);opacity:0}50%{transform:scale(1) rotate(var(--r));opacity:var(--o)}}
+@media (prefers-reduced-motion:reduce){.zx-fx i{display:none}}
+</style>
+<script>
+(function(){
+var P = {
+  flake: '<g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path transform="rotate(0 12 12)" d="M12 2v20M9 3.5l3 3 3-3M9 20.5l3-3 3 3"/><path transform="rotate(60 12 12)" d="M12 2v20M9 3.5l3 3 3-3M9 20.5l3-3 3 3"/><path transform="rotate(120 12 12)" d="M12 2v20M9 3.5l3 3 3-3M9 20.5l3-3 3 3"/></g>',
+  spark: '<path d="M12 1c1 7 4 10 11 11-7 1-10 4-11 11-1-7-4-10-11-11C8 11 11 8 12 1z"/>',
+  moon: '<path d="M15 2a10 10 0 1 0 7 15A8.500 8.500 0 0 1 15 2z"/>',
+  star: '<path d="M12 2l2.900 6.3 6.900.7-5.200 4.600 1.500 6.800L12 16.900l-6.100 3.500 1.500-6.800L2.200 9l6.900-.7z"/>',
+  conf: '<rect x="7" y="3" width="9" height="18" rx="2"/>',
+  petal: '<path d="M12 2c6 4 8 10 4 16-1 2-3 4-4 4s-3-2-4-4C4 12 6 6 12 2z"/>',
+  heart: '<path d="M12 21C5 15.500 2 12 2 8.200 2 5.300 4.200 3 7 3c2 0 3.800 1.100 5 3 1.200-1.900 3-3 5-3 2.800 0 5 2.300 5 5.200 0 3.800-3 7.300-10 12.800z"/>',
+  balloon: '<path d="M12 2a7 7 0 0 1 7 7c0 4.500-3.500 8-6 9l1.500 2.500h-5L11 18c-2.500-1-6-4.500-6-9a7 7 0 0 1 7-7z"/>'
+};
+/* الأشكال، الألوان، نوع الحركة، تدرّج الخلفية */
+var T = {
+  christmas: [['flake'], ['#6fb4ff', '#9fd0ff', '#4b9be8'], '', 'rgba(64,150,255,.13)', 'rgba(220,60,70,.09)', 'rgba(120,190,255,.8)'],
+  newyear: [['spark', 'star'], ['#ffd36b', '#ff8fb1', '#8fd3ff'], 'twinkle', 'rgba(255,196,64,.13)', 'rgba(150,100,255,.11)', 'rgba(255,200,80,.8)'],
+  ramadan: [['moon', 'star', 'spark'], ['#e8b84b', '#ffd97a'], 'twinkle', 'rgba(232,184,75,.14)', 'rgba(40,90,170,.12)', 'rgba(232,184,75,.85)'],
+  eid: [['conf', 'spark'], ['#34c98a', '#ffc94a', '#ff6f91', '#4ea8ff'], '', 'rgba(52,201,138,.11)', 'rgba(255,201,74,.11)', 'rgba(52,201,138,.7)'],
+  easter: [['petal'], ['#ff9ec4', '#ffc2d9', '#b9a2ff'], '', 'rgba(255,130,180,.12)', 'rgba(160,130,255,.1)', 'rgba(255,150,195,.75)'],
+  hearts: [['heart'], ['#ff5c7a', '#ff8fa3'], 'rise', 'rgba(255,80,120,.11)', 'rgba(255,150,170,.09)', 'rgba(255,90,130,.7)'],
+  stars: [['star', 'spark'], ['#ffcc4d', '#ffe39a'], 'twinkle', 'rgba(255,204,77,.12)', 'rgba(255,204,77,.06)', 'rgba(255,204,77,.75)'],
+  balloons: [['balloon'], ['#ff6b6b', '#4ea8ff', '#ffc94a', '#8e7dff'], 'rise', 'rgba(78,168,255,.1)', 'rgba(255,107,107,.09)', 'rgba(120,160,255,.7)']
+};
+function rnd(a, b){ return a + Math.random() * (b - a); }
+var vis = window.IntersectionObserver ? new IntersectionObserver(function(l){ l.forEach(function(e){ var f = e.target.querySelector(':scope > .zx-fx'); if (f) f.classList.toggle('paused', !e.isIntersecting); }); }) : null;
+function current(){ var o = document.body.dataset.occasion; return T[o] ? o : ''; }
+function remove(layer){ layer.classList.remove('show'); layer.dataset.gone = '1'; setTimeout(function(){ layer.remove(); }, 950); }
+function make(bar, o){
+  var t = T[o], f = document.createElement('div');
+  f.className = 'zx-fx ' + t[2]; f.dataset.o = o; f.setAttribute('aria-hidden', 'true');
+  f.style.cssText = '--fx-a:' + t[3] + ';--fx-b:' + t[4] + ';--fx-line:' + t[5];
+  var html = '', n = 11;
+  for (var i = 0; i < n; i++) {
+    var d = rnd(4.5, 8.5);
+    html += '<i style="left:' + ((i + rnd(.1, .9)) * 100 / n).toFixed(1) + '%;--s:' + rnd(9, 15).toFixed(1) + 'px;--c:' + t[1][i % t[1].length] + ';--d:' + d.toFixed(2) + 's;--w:-' + rnd(0, d).toFixed(2) + 's;--x:' + rnd(-18, 18).toFixed(0) + 'px;--y:' + rnd(8, 70).toFixed(0) + '%;--r:' + rnd(-180, 180).toFixed(0) + 'deg;--o:' + rnd(.4, .85).toFixed(2) + '"><svg viewBox="0 0 24 24">' + P[t[0][i % t[0].length]] + '</svg></i>';
+  }
+  f.innerHTML = html; bar.appendChild(f);
+  void f.offsetWidth; f.classList.add('show');
+  if (vis) vis.observe(bar);
+}
+function apply(){
+  var o = current();
+  document.querySelectorAll('.post-card .post-actions').forEach(function(bar){
+    var f = bar.querySelector(':scope > .zx-fx:not([data-gone])');
+    if (f && f.dataset.o === o) return;
+    if (f) remove(f);
+    if (o) { bar.classList.add('zx-fxbar'); make(bar, o); }
+  });
+}
+var wait;
+function later(){ if (!wait) wait = setTimeout(function(){ wait = null; apply(); }, 200); }
+new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
+new MutationObserver(apply).observe(document.body, { attributes: true, attributeFilter: ['data-occasion'] });
+apply();
 })();
 </script>
 </body>
